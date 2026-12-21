@@ -30,7 +30,8 @@ class PantallaClasificacion extends StatelessWidget {
       ]),
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-        child: Text('Liga con 9 amigos de prueba (eligen su 11 al azar) y puntos de los partidos reales. '
+        child: Text(
+            '${partida.esOnline ? 'Liga online «${partida.online!.nombre}» · código ${partida.online!.codigo}. ' : 'Liga con 9 amigos de prueba (eligen su 11 al azar) y puntos de los partidos reales. '}'
             'Victoria ${Partida.config.puntosVictoria}, empate ${Partida.config.puntosEmpate}, '
             'derrota ${Partida.config.puntosDerrota}; cada punto da ${Partida.config.millonesPorPuntoLiga} M.',
             style: const TextStyle(color: Colors.white60)),
@@ -52,7 +53,7 @@ class PantallaClasificacion extends StatelessWidget {
       for (var i = 0; i < tabla.length; i++)
         Builder(builder: (context) {
           final f = tabla[i];
-          final soyYo = f.participante == Partida.yo;
+          final soyYo = f.participante == partida.yo;
           return Container(
             margin: const EdgeInsets.only(bottom: 4),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
@@ -87,7 +88,9 @@ class PantallaClasificacion extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('¿Empezar una liga nueva?'),
-        content: const Text('Se borran los resultados, el álbum y tu alineación.'),
+        content: Text(partida.esOnline
+            ? 'Dejarás de ver la liga online en este móvil (los demás seguirán jugándola). Tu progreso de esta liga se borra.'
+            : 'Se borran los resultados, el álbum y tu alineación.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
           FilledButton(

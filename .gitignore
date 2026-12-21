@@ -4,3 +4,4 @@ pubspec.lock
 motor/datos/
 build/
 .env
+*-debug.log

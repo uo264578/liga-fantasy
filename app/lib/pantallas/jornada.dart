@@ -25,6 +25,10 @@ class _PantallaJornadaState extends State<PantallaJornada> {
     try {
       await actualizarDatosLiga(progreso: (t) => mounted ? setState(() => progreso = t) : null);
       widget.partida.datosActualizados();
+      if (widget.partida.esOnline) {
+        if (mounted) setState(() => progreso = 'Liga online…');
+        await widget.partida.sincronizar();
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Datos de LaLiga actualizados')));
       }
@@ -139,21 +143,21 @@ class _PantallaJornadaState extends State<PantallaJornada> {
         if (p.cerrada) ...[
           if (p.nuevosCromos.isNotEmpty) _NovedadesAlbum(p),
           _Titulo('Tu 11'),
-          ..._puntosDe(context, p, Partida.yo),
+          ..._puntosDe(context, p, p.yo),
           _Titulo('El 11 de ${p.rival}'),
           ..._puntosDe(context, p, p.rival),
         ],
         _Titulo(p.cerrada ? 'Resto de enfrentamientos' : 'Enfrentamientos de la jornada'),
         if (p.cerrada)
           for (final r in p.resultadosDe(p.jornada))
-            if (!r.emparejamiento.incluye(Partida.yo))
+            if (!r.emparejamiento.incluye(p.yo))
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: EnfrentamientoDesplegable(p, p.jornada, r),
               ),
         if (!p.cerrada)
           for (final e in p.jornadaActual.emparejamientos)
-            if (!e.incluye(Partida.yo)) _FilaEnfrentamiento(p, e),
+            if (!e.incluye(p.yo)) _FilaEnfrentamiento(p, e),
         _Titulo('Partidos de LaLiga · jornada ${p.jornadaLaLiga}'),
         for (final r in partidos) _FilaPartido(r),
       ]),
@@ -254,8 +258,8 @@ class _Marcador extends StatelessWidget {
     String? veredicto;
     Color color = colorPanel;
     if (r != null) {
-      final mios = e.local == Partida.yo ? r.puntosLocal : r.puntosVisitante;
-      final suyos = e.local == Partida.yo ? r.puntosVisitante : r.puntosLocal;
+      final mios = e.local == p.yo ? r.puntosLocal : r.puntosVisitante;
+      final suyos = e.local == p.yo ? r.puntosVisitante : r.puntosLocal;
       final cfg = Partida.config;
       if (r.pendiente) {
         veredicto = 'En juego: faltan partidos por terminar';
@@ -274,9 +278,9 @@ class _Marcador extends StatelessWidget {
           child: Column(children: [
             CircleAvatar(
               radius: 28,
-              backgroundColor: nombre == Partida.yo ? colorOro : Colors.white24,
+              backgroundColor: nombre == p.yo ? colorOro : Colors.white24,
               child: Text(nombre.characters.first,
-                  style: titulo.copyWith(fontSize: 26, color: nombre == Partida.yo ? colorFondo : Colors.white)),
+                  style: titulo.copyWith(fontSize: 26, color: nombre == p.yo ? colorFondo : Colors.white)),
             ),
             const SizedBox(height: 6),
             Text(nombre, style: titulo.copyWith(fontSize: 20)),

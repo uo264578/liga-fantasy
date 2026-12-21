@@ -21,6 +21,8 @@ flutter run
 
 ## Pantallas
 
+- **Bienvenida**: liga online con amigos (crear o unirse con código; ver
+  [docs/online.md](../docs/online.md)) o jugar solo contra amigos de prueba.
 - **Alineación**: eliges formación y tocas cada hueco para elegir jugador sin
   pasarte del presupuesto. "Rellenar" completa los huecos vacíos y "Guardar 11"
   lo guarda (se puede cambiar hasta que empiece la jornada).

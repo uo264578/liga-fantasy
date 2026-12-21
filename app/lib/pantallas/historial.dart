@@ -35,7 +35,7 @@ class _FilaJornada extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final r = partida.resultadosDe(n).where((x) => x.emparejamiento.incluye(Partida.yo)).firstOrNull;
+    final r = partida.resultadosDe(n).where((x) => x.emparejamiento.incluye(partida.yo)).firstOrNull;
     final e = r?.emparejamiento;
     final (texto, color) = switch (r) {
       null => ('', Colors.white54),
@@ -65,9 +65,9 @@ class _FilaJornada extends StatelessWidget {
   }
 
   int _misPuntos(ResultadoEnfrentamiento r) =>
-      r.emparejamiento.local == Partida.yo ? r.puntosLocal : r.puntosVisitante;
+      r.emparejamiento.local == partida.yo ? r.puntosLocal : r.puntosVisitante;
   int _susPuntos(ResultadoEnfrentamiento r) =>
-      r.emparejamiento.local == Partida.yo ? r.puntosVisitante : r.puntosLocal;
+      r.emparejamiento.local == partida.yo ? r.puntosVisitante : r.puntosLocal;
 }
 
 /// Todos los enfrentamientos de una jornada con los 11 y los puntos.
@@ -85,8 +85,8 @@ class PantallaDetalleJornada extends StatelessWidget {
           listenable: partida,
           builder: (context, _) {
             final resultados = [...partida.resultadosDe(n)]
-              ..sort((a, b) => (b.emparejamiento.incluye(Partida.yo) ? 1 : 0)
-                  .compareTo(a.emparejamiento.incluye(Partida.yo) ? 1 : 0));
+              ..sort((a, b) => (b.emparejamiento.incluye(partida.yo) ? 1 : 0)
+                  .compareTo(a.emparejamiento.incluye(partida.yo) ? 1 : 0));
             final descansa = partida.calendario.jornada(n).descansa;
             return ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: [
               for (final r in resultados) EnfrentamientoDesplegable(partida, n, r),
@@ -109,7 +109,7 @@ class EnfrentamientoDesplegable extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = resultado;
     final e = r.emparejamiento;
-    final mio = e.incluye(Partida.yo);
+    final mio = e.incluye(partida.yo);
     return Card(
       color: mio ? colorOro.withValues(alpha: 0.12) : colorPanel,
       margin: const EdgeInsets.symmetric(vertical: 4),
@@ -154,7 +154,7 @@ class _Once extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
         child: Text(
-          '${participante == Partida.yo ? 'Tu 11' : 'El 11 de $participante'}'
+          '${participante == partida.yo ? 'Tu 11' : 'El 11 de $participante'}'
           '${formacion == null ? '' : ' · ${formacion.nombre}'} · ${costeAlineacion(once)} M',
           style: titulo.copyWith(fontSize: 16, color: colorOro),
         ),

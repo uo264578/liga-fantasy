@@ -30,6 +30,8 @@ class PantallaNormas extends StatelessWidget {
             'empate ${cfg.puntosEmpate}, derrota ${cfg.puntosDerrota}.',
         'Se juegan varias vueltas y el siguiente rival no se sabe hasta que acaba la jornada anterior.',
         'Desempate en la clasificación: los puntos fantasy conseguidos en total.',
+        'Liga online: se crea una liga y los demás se unen con su código. Nadie ve el 11 de los demás '
+            'hasta que empieza la jornada.',
       ]),
       _Seccion('Tu 11', Icons.sports_soccer, [
         '1 portero, de 3 a 5 defensas, de 3 a 5 medios y de 1 a 3 delanteros: '

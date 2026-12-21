@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'datos/laliga.dart';
 import 'estado/partida.dart';
+import 'online/config.dart';
+import 'pantallas/online.dart';
 import 'pantallas/bienvenida.dart';
 import 'pantallas/album.dart';
 import 'pantallas/alineacion.dart';
@@ -12,7 +14,7 @@ import 'pantallas/jornada.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await cargarDatosLiga();
-  final partida = Partida();
+  final partida = Partida(servidor: await crearServidor());
   await partida.cargar();
   runApp(LigaFantasyApp(partida));
 }
@@ -81,6 +83,7 @@ class _InicioState extends State<Inicio> {
       listenable: widget.partida,
       builder: (context, _) {
         final p = widget.partida;
+        if (p.esOnline && !p.empezada) return SalaEspera(p);
         if (!p.empezada) return Bienvenida(p);
         final pantallas = [
           PantallaAlineacion(p, irAJornada: () => setState(() => pestana = 1)),

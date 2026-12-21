@@ -9,11 +9,13 @@ import '../datos/jugadores.dart';
 import '../datos/laliga.dart';
 import 'bots.dart';
 
-/// Estado de la liga (todo en el móvil, sin servidor todavía). Los puntos
-/// salen de los partidos reales de LaLiga.
+/// Estado de la liga. Puede ser contra amigos de prueba (bots, todo en el
+/// móvil) o una liga online con amigos de verdad ([online]). Los puntos
+/// salen siempre de los partidos reales de LaLiga, que cada móvil calcula
+/// igual con los mismos datos; el servidor solo guarda las ligas y los 11.
 class Partida extends ChangeNotifier {
-  static const yo = 'Tú';
-  static const amigos = [yo, 'Jose', 'Ana', 'Luis', 'Marta', 'Sara', 'Dani', 'Lucía', 'Iker', 'Nora'];
+  static const tu = 'Tú';
+  static const amigosDePrueba = [tu, 'Jose', 'Ana', 'Luis', 'Marta', 'Sara', 'Dani', 'Lucía', 'Iker', 'Nora'];
   static const _clave = 'liga_real_v1';
   static const config = ConfigLiga();
   static const reglasAlbum = ReglasAlbum();
@@ -59,7 +61,34 @@ class Partida extends ChangeNotifier {
 
   SharedPreferences? _prefs;
 
-  Partida() {
+  /// Servidor para la liga online (null si la app no tiene Firebase configurado).
+  final ServidorLiga? servidor;
+
+  /// La liga online (null si se juega contra los amigos de prueba).
+  LigaOnline? online;
+  String? miUid;
+
+  bool get esOnline => online != null;
+
+  /// Tu nombre en la liga.
+  String get yo => online?.miembros[miUid] ?? tu;
+
+  /// Participantes de la liga (en el mismo orden en todos los móviles).
+  List<String> get participantes => online?.participantes ?? amigosDePrueba;
+
+  /// Ocupado hablando con el servidor.
+  bool sincronizando = false;
+
+  /// Último error al hablar con el servidor (para enseñarlo).
+  String? errorServidor;
+
+  /// Tu 11 guardado está pendiente de subirse al servidor.
+  bool pendienteSubir = false;
+
+  /// La hora (se puede cambiar en las pruebas).
+  DateTime Function() reloj = DateTime.now;
+
+  Partida({this.servidor}) {
     _ajustarHuecos();
   }
 
@@ -73,7 +102,7 @@ class Partida extends ChangeNotifier {
   /// Jornada de LaLiga que se está jugando ahora mismo en la vida real.
   int get jornadaRealEnCurso => datosLiga.jornadaEnCurso;
 
-  Calendario get calendario => Calendario(amigos, semilla);
+  Calendario get calendario => Calendario(participantes, semilla);
   JornadaFantasy get jornadaActual => calendario.jornada(jornada);
   Emparejamiento get miEnfrentamiento => jornadaActual.emparejamientos.firstWhere((e) => e.incluye(yo));
   String get rival => miEnfrentamiento.rivalDe(yo)!;
@@ -81,7 +110,9 @@ class Partida extends ChangeNotifier {
   bool get cerrada => cerradas.containsKey(jornada);
 
   /// Cuándo se cierran las alineaciones (al empezar el primer partido real).
-  DateTime? get cierre => finTemporada ? null : datosLiga.inicioJornada(jornadaLaLiga);
+  /// En la liga online manda la hora que guardó la liga en el servidor.
+  DateTime? get cierre =>
+      finTemporada ? null : online?.cierres[jornadaLaLiga] ?? datosLiga.inicioJornada(jornadaLaLiga);
 
   /// Se puede pasar a la siguiente cuando la jornada real ha terminado
   /// (los aplazados quedan pendientes y se suman cuando se jueguen).
@@ -155,7 +186,22 @@ class Partida extends ChangeNotifier {
         for (final j in cerradas.keys) ...resultadosDe(j),
       ];
 
-  List<FilaClasificacion> get tabla => _tabla ??= clasificacion(amigos, todosLosResultados, config);
+  List<FilaClasificacion> get tabla => _tabla ??= clasificacion(participantes, todosLosResultados, config);
+
+  /// Presupuesto que tenía [participante] para la jornada [n] (con lo
+  /// conseguido en las anteriores). Sirve para comprobar los 11 de los demás.
+  int presupuestoAntesDe(String participante, int n) {
+    final resultados = [
+      for (final j in cerradas.keys)
+        if (j < n) ...resultadosDe(j),
+    ];
+    final fila = clasificacion(participantes, resultados, config).firstWhere((f) => f.participante == participante);
+    final cromos = {
+      for (final j in cerradas.keys)
+        if (j < n) ...?cerradas[j]![participante],
+    };
+    return presupuestoDe(fila, config, reglasAlbum.estado(cromos, jugadoresPorEquipo).millonesExtra);
+  }
 
   /// Enfrentamientos de jornadas anteriores que siguen pendientes por aplazados.
   int get pendientes => [
@@ -195,16 +241,27 @@ class Partida extends ChangeNotifier {
   /// Repetición: empieza en la jornada 1 de LaLiga con lo ya jugado.
   /// Directo: empieza en la próxima jornada real que no haya empezado.
   void empezar({required bool enDirecto}) {
-    semilla = Random().nextInt(1 << 30);
+    online = null;
+    miUid = null;
+    _reiniciar(enDirecto ? proximaJornadaReal : 1, Random().nextInt(1 << 30), enDirecto);
+    empezada = true;
+    _cambio();
+  }
+
+  /// La próxima jornada de LaLiga que todavía no ha empezado.
+  int get proximaJornadaReal {
+    var j = jornadaRealEnCurso;
+    if (j <= jornadasLaLiga && datosLiga.inicioJornada(j).isBefore(reloj())) j++;
+    return j;
+  }
+
+  void _reiniciar(int desde, int nuevaSemilla, bool enDirecto) {
+    semilla = nuevaSemilla;
     directo = enDirecto;
-    if (enDirecto) {
-      var j = jornadaRealEnCurso;
-      if (j <= jornadasLaLiga && datosLiga.inicioJornada(j).isBefore(DateTime.now())) j++;
-      inicio = j;
-    } else {
-      inicio = 1;
-    }
+    inicio = desde;
     jornada = 1;
+    pendienteSubir = false;
+    errorServidor = null;
     cerradas = {};
     guardada = null;
     album = {};
@@ -213,7 +270,160 @@ class Partida extends ChangeNotifier {
     albumCompletadoAhora = false;
     huecos.clear();
     _ajustarHuecos();
-    empezada = true;
+  }
+
+  // ---- Liga online --------------------------------------------------------------
+
+  Future<T?> _conServidor<T>(Future<T> Function(ServidorLiga s) f) async {
+    final s = servidor;
+    if (s == null) throw ErrorServidor('La app no tiene configurado el servidor (mira docs/online.md)');
+    sincronizando = true;
+    errorServidor = null;
+    notifyListeners();
+    try {
+      return await f(s);
+    } catch (e) {
+      errorServidor = '$e';
+      rethrow;
+    } finally {
+      sincronizando = false;
+      notifyListeners();
+    }
+  }
+
+  void _entrarEnLiga(LigaOnline liga, String uid) {
+    online = liga;
+    miUid = uid;
+    empezada = false;
+    _reiniciar(liga.inicio, liga.semilla, true);
+    _cambio();
+  }
+
+  Future<void> crearLigaOnline({required String nombreLiga, required String miNombre}) =>
+      _conServidor((s) async {
+        final uid = await s.entrar();
+        _entrarEnLiga(await s.crearLiga(nombreLiga: nombreLiga, miNombre: miNombre), uid);
+      });
+
+  Future<void> unirseOnline(String codigo, String miNombre) => _conServidor((s) async {
+        final uid = await s.entrar();
+        _entrarEnLiga(await s.unirse(codigo.trim().toUpperCase(), miNombre), uid);
+        await _sincronizar(s);
+      });
+
+  /// Cuándo empieza la jornada [j] de LaLiga (primer partido).
+  DateTime cierreDeJornada(int j) => datosLiga.inicioJornada(j);
+
+  bool get soyCreador => online != null && online!.creador == miUid;
+
+  /// Quien creó la liga la empieza en la próxima jornada real. Desde ese
+  /// momento ya no entra nadie más.
+  Future<void> empezarLigaOnline() => _conServidor((s) async {
+        // Por si se ha apuntado alguien desde la última vez.
+        final l = await s.leerLiga(online!.codigo) ?? online!;
+        online = l;
+        if (l.miembros.length < 2) throw ErrorServidor('Hacen falta al menos 2 jugadores');
+        final desde = proximaJornadaReal;
+        if (desde > jornadasLaLiga) throw ErrorServidor('La temporada ya ha terminado');
+        online = await s.empezarLiga(l.codigo,
+            inicio: desde,
+            semilla: Random().nextInt(1 << 30),
+            cierres: {for (var j = desde; j <= jornadasLaLiga; j++) j: datosLiga.inicioJornada(j)});
+        await _sincronizar(s);
+      });
+
+  /// Trae del servidor la liga y los 11 de las jornadas que ya han empezado.
+  Future<void> sincronizar() async {
+    if (!esOnline || sincronizando) return;
+    await _conServidor(_sincronizar);
+  }
+
+  Future<void> _sincronizar(ServidorLiga s) async {
+    final l = await s.leerLiga(online!.codigo);
+    if (l == null) throw ErrorServidor('La liga ya no existe en el servidor');
+    online = l;
+    if (!l.empezada) {
+      _cambio();
+      return;
+    }
+    if (!empezada) {
+      _reiniciar(l.inicio, l.semilla, true);
+      empezada = true;
+    }
+    if (pendienteSubir) await _subir(s);
+    // Ponerse al día: empezar las jornadas cuyo cierre ya pasó y avanzar las
+    // que ya terminaron en LaLiga.
+    while (!finTemporada) {
+      final c = cierre;
+      if (c == null || reloj().isBefore(c)) break;
+      if (!cerrada || _faltanOnces) await _importarJornada(s, jornada);
+      if (!datosLiga.jornadaTerminada(jornadaLaLiga)) break;
+      final siguiente = l.cierres[laLigaDe(jornada + 1)];
+      if (siguiente == null || reloj().isBefore(siguiente)) break;
+      jornada++;
+    }
+    _cambio();
+  }
+
+  /// Alguno no tenía 11 cuando se importó (por si se leyó justo al cierre).
+  bool get _faltanOnces => cerradas[jornada]?.values.any((l) => l.isEmpty) ?? true;
+
+  Future<void> _importarJornada(ServidorLiga s, int n) async {
+    final l = online!;
+    final lineas = <String, List<int>>{};
+    for (final e in l.miembros.entries) {
+      final ids = await alineacionVigente(s, l, laLigaDe(n), e.key) ?? const [];
+      final once = _ids(ids);
+      // Un 11 que no cumple las normas (o no cabe en su presupuesto) no puntúa.
+      final valido = once.length == ids.length && erroresAlineacion(once, presupuestoAntesDe(e.value, n)).isEmpty;
+      lineas[e.value] = valido ? ids : const [];
+    }
+    _fijarJornada(n, lineas);
+  }
+
+  /// Fija los 11 de la jornada [n] y desbloquea sus cromos.
+  void _fijarJornada(int n, Map<String, List<int>> lineas) {
+    final antes = estadoAlbum(yo);
+    final yaTenia = {...?album[yo]};
+    for (final e in lineas.entries) {
+      (album[e.key] ??= {}).addAll(e.value);
+    }
+    cerradas[n] = lineas;
+    if (n == jornada) {
+      nuevosCromos = [for (final id in lineas[yo] ?? const <int>[]) if (!yaTenia.contains(id)) id];
+      final despues = estadoAlbum(yo);
+      equiposCompletadosAhora = despues.equiposCompletos.difference(antes.equiposCompletos);
+      albumCompletadoAhora = despues.albumCompleto && !antes.albumCompleto;
+      if (lineas[yo]?.isNotEmpty ?? false) _ponerEnCampo(_ids(lineas[yo]!));
+      guardada = lineas[yo]?.isNotEmpty ?? false ? lineas[yo] : guardada;
+    }
+  }
+
+  Future<void> _subir(ServidorLiga s) async {
+    final g = guardada;
+    final c = cierre;
+    if (g == null || cerrada || finTemporada || c == null || !reloj().isBefore(c)) {
+      // Ya no se puede subir: se juega el último 11 que llegó al servidor.
+      pendienteSubir = false;
+      return;
+    }
+    await s.guardarAlineacion(online!, jornadaLaLiga, g);
+    pendienteSubir = false;
+  }
+
+  /// Vuelve a intentar subir tu 11.
+  Future<void> reintentarSubida() async {
+    if (!esOnline) return;
+    await _conServidor(_subir);
+    _cambio();
+  }
+
+  /// Deja la liga online en este móvil (en el servidor sigues apuntado).
+  void salirDeLaLiga() {
+    online = null;
+    miUid = null;
+    empezada = false;
+    _reiniciar(1, Random().nextInt(1 << 30), false);
     _cambio();
   }
 
@@ -268,6 +478,10 @@ class Partida extends ChangeNotifier {
   void guardarAlineacion() {
     if (!puedeGuardar) return;
     guardada = [for (final j in miAlineacion) j.id];
+    if (esOnline) {
+      pendienteSubir = true;
+      reintentarSubida().catchError((_) {});
+    }
     _cambio();
   }
 
@@ -294,25 +508,17 @@ class Partida extends ChangeNotifier {
   /// primer partido real; en la repetición lo hace el botón "Jugar jornada".
   /// Si no guardaste ningún 11, juegas sin jugadores (0 puntos).
   void empezarJornada() {
-    if (cerrada || finTemporada) return;
+    if (cerrada || finTemporada || esOnline) return;
     final azar = Random(semilla + jornada * 31);
     final mio = miGuardada;
     final lineas = <String, List<int>>{
       yo: [if (erroresAlineacion(mio, miPresupuesto).isEmpty) ...mio.map((j) => j.id)],
     };
-    for (final a in amigos) {
+    for (final a in participantes) {
       if (a != yo) lineas[a] = alineacionAleatoria(presupuesto(a), azar).map((j) => j.id).toList();
     }
-    final antes = estadoAlbum(yo);
-    nuevosCromos = [for (final id in lineas[yo]!) if (!tengoCromo(id)) id];
-    for (final e in lineas.entries) {
-      (album[e.key] ??= {}).addAll(e.value);
-    }
-    cerradas[jornada] = lineas;
+    _fijarJornada(jornada, lineas);
     _ponerEnCampo(mio);
-    final despues = estadoAlbum(yo);
-    equiposCompletadosAhora = despues.equiposCompletos.difference(antes.equiposCompletos);
-    albumCompletadoAhora = despues.albumCompleto && !antes.albumCompleto;
     _cambio();
   }
 
@@ -328,8 +534,12 @@ class Partida extends ChangeNotifier {
   /// En directo, cuando empieza la jornada real se empieza la nuestra sola.
   void comprobarCierreAutomatico() {
     final c = cierre;
-    if (empezada && directo && !cerrada && c != null && DateTime.now().isAfter(c)) {
-      empezarJornada();
+    if (empezada && directo && !cerrada && c != null && reloj().isAfter(c)) {
+      if (esOnline) {
+        sincronizar().catchError((_) {});
+      } else {
+        empezarJornada();
+      }
     }
   }
 
@@ -353,7 +563,13 @@ class Partida extends ChangeNotifier {
       if (texto == null) return;
       final m = jsonDecode(texto) as Map<String, dynamic>;
       if (m['temporada'] != datosLiga.temporada) return; // temporada nueva: liga nueva
-      empezada = true;
+      empezada = m['empezada'] as bool? ?? true;
+      if (m['online'] != null) {
+        final o = m['online'] as Map<String, dynamic>;
+        online = ligaDeCampos(o['codigo'] as String, leerCampos({'fields': o['campos']}));
+        miUid = o['uid'] as String;
+      }
+      pendienteSubir = m['pendienteSubir'] == true;
       semilla = m['semilla'] as int;
       inicio = m['inicio'] as int;
       directo = m['directo'] as bool;
@@ -381,6 +597,7 @@ class Partida extends ChangeNotifier {
       if (guardada != null && erroresAlineacion(miGuardada, miPresupuesto).isNotEmpty) guardada = null;
       comprobarCierreAutomatico();
       notifyListeners();
+      if (esOnline) sincronizar().catchError((_) {});
     } catch (e) {
       debugPrint('No se pudo cargar la partida: $e');
     }
@@ -391,6 +608,10 @@ class Partida extends ChangeNotifier {
       _clave,
       jsonEncode({
         'temporada': datosLiga.temporada,
+        'empezada': empezada,
+        if (online != null)
+          'online': {'codigo': online!.codigo, 'uid': miUid, 'campos': ligaAFirestore(online!)},
+        'pendienteSubir': pendienteSubir,
         'semilla': semilla,
         'inicio': inicio,
         'directo': directo,

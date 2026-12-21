@@ -4,6 +4,7 @@ import '../datos/laliga.dart';
 import '../estado/partida.dart';
 import '../main.dart';
 import 'comun.dart';
+import 'online.dart';
 
 /// Elegir cómo empieza la liga.
 class Bienvenida extends StatelessWidget {
@@ -52,6 +53,25 @@ class Bienvenida extends StatelessWidget {
           const SizedBox(height: 24),
           Text('¿Cómo quieres empezar?', style: titulo.copyWith(fontSize: 22)),
           const SizedBox(height: 12),
+          opcion(
+            Icons.groups,
+            'Liga online con amigos',
+            hayProxima
+                ? 'Crea una liga o únete con un código. Cada uno hace su 11 en su móvil y se juega en directo '
+                    'desde la jornada $proxima.'
+                : 'La temporada ya ha terminado.',
+            hayProxima
+                ? () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (c) => PantallaOnline(partida, alTerminar: () {
+                          Navigator.of(c).pop();
+                          alTerminar?.call();
+                        })))
+                : null,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+            child: Text('O juega solo contra 9 amigos de prueba:', style: titulo.copyWith(fontSize: 17, color: Colors.white70)),
+          ),
           opcion(
             Icons.replay,
             'Repetir la temporada',

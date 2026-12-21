@@ -50,9 +50,9 @@ void main() {
     final tabla = p.tabla;
     expect(tabla.every((f) => f.jugados == 9), isTrue);
     expect(tabla.map((f) => f.puntosFantasyAFavor).reduce(max), greaterThan(0));
-    final yo = tabla.firstWhere((f) => f.participante == Partida.yo);
-    expect(p.presupuesto(Partida.yo),
-        Partida.config.presupuestoInicial + yo.puntos * Partida.config.millonesPorPuntoLiga + p.estadoAlbum(Partida.yo).millonesExtra);
+    final yo = tabla.firstWhere((f) => f.participante == Partida.tu);
+    expect(p.presupuesto(Partida.tu),
+        Partida.config.presupuestoInicial + yo.puntos * Partida.config.millonesPorPuntoLiga + p.estadoAlbum(Partida.tu).millonesExtra);
   });
 
   test('solo son alineables los de la primera plantilla', () {
@@ -69,13 +69,13 @@ void main() {
     final primero = p.miAlineacion.map((j) => j.id).toSet();
     p.guardarAlineacion();
     expect(p.hayCambios, isFalse);
-    expect(p.album[Partida.yo] ?? const {}, isEmpty);
+    expect(p.album[Partida.tu] ?? const {}, isEmpty);
     // Cambiar un jugador y no guardar: al empezar se juega el guardado.
     p.ponerJugador(Posicion.delantero, 0, null);
     expect(p.hayCambios, isTrue);
     p.autocompletar();
     p.empezarJornada();
-    expect(p.cerradas[1]![Partida.yo]!.toSet(), primero);
+    expect(p.cerradas[1]![Partida.tu]!.toSet(), primero);
     expect(p.miAlineacion.map((j) => j.id).toSet(), primero);
   });
 
@@ -85,9 +85,9 @@ void main() {
     final ids = p.miAlineacion.map((j) => j.id).toSet();
     p.guardarAlineacion();
     p.empezarJornada();
-    expect(p.album[Partida.yo], ids);
+    expect(p.album[Partida.tu], ids);
     expect(p.nuevosCromos.toSet(), ids);
-    expect(p.album.length, Partida.amigos.length);
+    expect(p.album.length, Partida.amigosDePrueba.length);
   });
 
   test('en directo no se puede avanzar hasta que termina la jornada real', () {
@@ -97,6 +97,86 @@ void main() {
     p.guardarAlineacion();
     p.empezarJornada();
     expect(p.puedeAvanzar, datosLiga.jornadaTerminada(p.jornadaLaLiga));
+  });
+
+  group('liga online', () {
+    test('crear, unirse, empezar, guardar en cada móvil y ver los 11 al empezar la jornada', () async {
+      final servidorAna = ServidorMemoria('uid-ana');
+      final servidorLuis = servidorAna.otro('uid-luis');
+      final ana = Partida(servidor: servidorAna);
+      final luis = Partida(servidor: servidorLuis);
+
+      await ana.crearLigaOnline(nombreLiga: 'Amigos', miNombre: 'Ana');
+      expect(ana.esOnline, isTrue);
+      expect(ana.empezada, isFalse);
+      expect(ana.soyCreador, isTrue);
+      await luis.unirseOnline(ana.online!.codigo, 'Luis');
+      expect(luis.soyCreador, isFalse);
+      expect(luis.online!.participantes, ['Ana', 'Luis']);
+
+      await ana.empezarLigaOnline();
+      expect(ana.empezada, isTrue);
+      await luis.sincronizar();
+      expect(luis.empezada, isTrue);
+      expect(luis.inicio, ana.inicio);
+      expect(luis.rival, 'Ana');
+      expect(ana.rival, 'Luis');
+      final cierre = ana.cierre!;
+      expect(cierre, luis.cierre);
+
+      // Antes del cierre: cada uno guarda su 11 y no ve el del otro.
+      ana.autocompletar();
+      ana.guardarAlineacion();
+      await Future<void>.delayed(Duration.zero);
+      expect(ana.pendienteSubir, isFalse);
+      luis.autocompletar();
+      luis.guardarAlineacion();
+      await Future<void>.delayed(Duration.zero);
+      await luis.sincronizar();
+      expect(luis.cerrada, isFalse);
+      final onceAna = ana.guardada!.toSet();
+      final onceLuis = luis.guardada!.toSet();
+
+      // Empieza la jornada: los dos ven los dos 11 y se desbloquean los cromos.
+      DateTime despues() => cierre.add(const Duration(minutes: 5));
+      servidorAna.ahora = despues;
+      servidorLuis.ahora = despues;
+      ana.reloj = despues;
+      luis.reloj = despues;
+      await ana.sincronizar();
+      await luis.sincronizar();
+      expect(ana.cerrada, isTrue);
+      expect(luis.cerrada, isTrue);
+      expect(ana.cerradas[1]!['Luis']!.toSet(), onceLuis);
+      expect(luis.cerradas[1]!['Ana']!.toSet(), onceAna);
+      expect(luis.album['Luis'], onceLuis);
+      expect(luis.album['Ana'], onceAna);
+      // Ya no se puede subir otro 11 para esta jornada.
+      await expectLater(servidorLuis.guardarAlineacion(luis.online!, luis.jornadaLaLiga, [1]), throwsA(isA<ErrorServidor>()));
+    });
+
+    test('un 11 que no cabe en el presupuesto no puntúa', () async {
+      final s = ServidorMemoria('a');
+      final a = Partida(servidor: s);
+      final b = Partida(servidor: s.otro('b'));
+      await a.crearLigaOnline(nombreLiga: 'X', miNombre: 'A');
+      await b.unirseOnline(a.online!.codigo, 'B');
+      await a.empezarLigaOnline();
+      await b.sincronizar();
+      // B sube a mano un 11 carísimo (como si hubiera hecho trampa).
+      final caros = [...catalogo]..sort((x, y) => y.precio.compareTo(x.precio));
+      final trampa = <int>[];
+      for (final (pos, n) in [(Posicion.portero, 1), (Posicion.defensa, 4), (Posicion.medio, 3), (Posicion.delantero, 3)]) {
+        trampa.addAll(caros.where((j) => j.posicion == pos).take(n).map((j) => j.id));
+      }
+      await s.otro('b').guardarAlineacion(b.online!, b.jornadaLaLiga, trampa);
+      final despues = a.cierre!.add(const Duration(minutes: 1));
+      s.ahora = () => despues;
+      a.reloj = () => despues;
+      await a.sincronizar();
+      expect(a.cerradas[1]!['B'], isEmpty);
+      expect(a.cerradas[1]!['A'], isEmpty, reason: 'A no guardó 11');
+    });
   });
 
   testWidgets('la app arranca, se elige modo y se guarda el 11 y se juega una jornada', (tester) async {
@@ -120,7 +200,7 @@ void main() {
     await tester.tap(find.text('Guardar 11'));
     await tester.pumpAndSettle();
     expect(find.text('Guardado'), findsOneWidget);
-    expect(partida.album[Partida.yo] ?? const {}, isEmpty);
+    expect(partida.album[Partida.tu] ?? const {}, isEmpty);
 
     await tester.tap(find.text('Jornada').last);
     await tester.pumpAndSettle();

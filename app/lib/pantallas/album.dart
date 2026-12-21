@@ -15,8 +15,8 @@ class PantallaAlbum extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = partida;
-    final estado = p.estadoAlbum(Partida.yo);
-    final tengo = p.album[Partida.yo]?.length ?? 0;
+    final estado = p.estadoAlbum(partida.yo);
+    final tengo = p.album[partida.yo]?.length ?? 0;
     final reglas = Partida.reglasAlbum;
     return CustomScrollView(slivers: [
       SliverToBoxAdapter(

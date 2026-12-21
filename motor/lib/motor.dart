@@ -14,3 +14,4 @@ export 'src/liga.dart';
 export 'src/album.dart';
 export 'src/datos_liga.dart';
 export 'src/espn.dart';
+export 'src/online.dart';

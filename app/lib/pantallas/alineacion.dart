@@ -44,6 +44,11 @@ class PantallaAlineacion extends StatelessWidget {
         _Aviso('La temporada ha terminado.', Icons.flag, colorOro)
       else if (errores.isNotEmpty && p.miAlineacion.length == 11)
         _Aviso(errores.join('\n'), Icons.error_outline, colorRojo)
+      else if (p.esOnline && p.pendienteSubir && !p.sincronizando)
+        _Aviso('No se pudo subir tu 11 al servidor: ${p.errorServidor ?? 'sin conexión'}', Icons.cloud_off, colorRojo,
+            accion: ('Reintentar', () => p.reintentarSubida().catchError((_) {})))
+      else if (p.esOnline && p.pendienteSubir)
+        _Aviso('Subiendo tu 11…', Icons.cloud_upload, colorOro)
       else if (p.guardada != null && p.hayCambios)
         _Aviso('Tienes cambios sin guardar. Si empieza la jornada se jugará el 11 guardado.', Icons.edit_note,
             colorOro, accion: ('Deshacer', p.descartarCambios))

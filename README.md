@@ -5,18 +5,19 @@ futbolistas reales sin pasarte del presupuesto y te enfrentas a otro amigo.
 Gana quien sume más puntos según cómo jugaron esos futbolistas de verdad.
 
 - 📜 Reglas completas: [docs/reglamento.md](docs/reglamento.md)
+- 🌐 Liga online con amigos (y cómo configurar Firebase): [docs/online.md](docs/online.md)
 - 🃏 Ejemplo de carta (sin foto ni escudo oficial): [docs/carta/](docs/carta/carta_mbappe.png)
 
 ## Estado
 
 | Parte | Estado |
 |---|---|
-| Reglamento | ✅ versión 0.4 (con álbum de cromos) |
+| Reglamento | ✅ versión 0.5 (con álbum de cromos) |
 | Motor de reglas (`motor/`, Dart) | ✅ puntos, alineaciones, calendario, clasificación, presupuesto |
 | Datos reales de LaLiga (ESPN, gratis) | ✅ plantillas, calendario, resultados y estadísticas de la temporada actual |
 | Precios de los jugadores | ✅ según los puntos de la temporada y la fuerza del equipo (fijos) |
-| Servidor (cuentas, ligas, cálculo automático cada jornada) | ⏳ |
-| App en Flutter (`app/`) | ✅ jugable con datos reales (en directo o repitiendo la temporada) · ⏳ amigos de verdad |
+| Liga online (Firebase gratis: ligas con código y 11 secretos hasta el cierre) | ✅ falta crear el proyecto de Firebase ([pasos](docs/online.md)) |
+| App en Flutter (`app/`) | ✅ online con amigos, o sola contra amigos de prueba (en directo o repitiendo la temporada) |
 
 ## La app (`app/`)
 
@@ -40,6 +41,7 @@ jornada cuando acaban los partidos).
 | `lib/src/album.dart` | Álbum: equipos completos y presupuesto extra |
 | `lib/src/espn.dart` | Descarga de ESPN: equipos, plantillas, jornadas, estadísticas, nota y precios |
 | `lib/src/datos_liga.dart` | Datos de la temporada y puntos de cada jornada |
+| `lib/src/online.dart` | Liga online: cliente de Firebase (REST) y servidor de prueba |
 | `bin/actualizar_laliga.dart` | Actualiza `app/assets/laliga.json` con lo último de ESPN |
 
 ### Cómo probarlo
@@ -50,7 +52,6 @@ Instala el [SDK de Dart](https://dart.dev/get-dart) (o Flutter, que lo incluye) 
 cd motor
 dart pub get
 dart test
-dart run bin/prueba_jornada.dart --ejemplo
 ```
 
 Para poner al día los datos que lleva la app (solo descarga lo nuevo):

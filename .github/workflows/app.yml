@@ -21,6 +21,10 @@ jobs:
       - name: Pruebas del motor
         working-directory: motor
         run: dart pub get && dart test
+      - name: Reglas de la liga online (emuladores de Firebase)
+        run: >
+          npx -y firebase-tools@13.29.1 emulators:exec --only auth,firestore --project demo-liga
+          "cd motor && FIREBASE_EMULADOR='127.0.0.1:9099|127.0.0.1:8080' dart test test/firebase_test.dart"
       - name: Pruebas de la app
         working-directory: app
         run: flutter pub get && flutter test

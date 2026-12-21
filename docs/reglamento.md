@@ -148,7 +148,14 @@ Cada futbolista se muestra como una carta (ejemplo en `docs/carta/`):
 - Si completas **todos los equipos**: **+30 M** más.
 - Así compensa ir variando de jugadores en vez de poner siempre los mismos.
 
-## 8. Pendiente de decidir
+## 8. Liga online
+
+- Se crea una liga y los amigos se unen con su código de 6 letras. Al empezarla
+  ya no entra nadie más y empieza en la próxima jornada real.
+- Nadie puede ver el 11 de los demás hasta que empieza la jornada.
+- Más detalles y cómo configurarla: [online.md](online.md).
+
+## 9. Pendiente de decidir
 
 - Si habrá capitán (puntos dobles).
 - Cuántas vueltas exactas y qué pasa al acabar la temporada.

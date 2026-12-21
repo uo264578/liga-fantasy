@@ -1,0 +1,57 @@
+rules_version = '2';
+
+// Reglas de la liga online. Se pegan en Firebase → Firestore → Reglas.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function dentro() {
+      return request.auth != null;
+    }
+
+    match /ligas/{codigo} {
+      // Cualquiera que tenga el código puede ver la liga.
+      allow get: if dentro();
+
+      // Al crearla solo estás tú y está abierta.
+      allow create: if dentro()
+        && request.resource.data.creador == request.auth.uid
+        && request.resource.data.estado == 'abierta'
+        && request.resource.data.miembros.keys().hasOnly([request.auth.uid]);
+
+      allow update: if dentro() && (
+        // Quien la creó puede empezarla (y cambiarla).
+        (resource.data.creador == request.auth.uid
+          && request.resource.data.creador == resource.data.creador)
+        // Los demás solo pueden apuntarse a sí mismos mientras está abierta.
+        || (resource.data.estado == 'abierta'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['miembros'])
+          && request.resource.data.miembros.diff(resource.data.miembros).affectedKeys().hasOnly([request.auth.uid])
+          && request.auth.uid in request.resource.data.miembros)
+      );
+
+      function liga() {
+        return get(/databases/$(database)/documents/ligas/$(codigo)).data;
+      }
+
+      // Un documento por jugador y jornada de LaLiga: j{jornada}_{uid}.
+      match /alineaciones/{id} {
+        // Tu 11 lo ves siempre; el de los demás, cuando ha empezado la jornada.
+        allow get: if dentro()
+          && (resource == null
+            || resource.data.uid == request.auth.uid
+            || request.time >= resource.data.cierre);
+
+        // Solo el tuyo, en una liga en la que estás, y antes del cierre que
+        // marca la liga para esa jornada.
+        allow create, update: if dentro()
+          && request.resource.data.uid == request.auth.uid
+          && id == 'j' + string(request.resource.data.jornada) + '_' + request.auth.uid
+          && liga().estado == 'empezada'
+          && request.auth.uid in liga().miembros
+          && request.resource.data.cierre == liga().cierres[string(request.resource.data.jornada)]
+          && request.time < request.resource.data.cierre
+          && request.resource.data.ids is list
+          && request.resource.data.ids.size() <= 11;
+      }
+    }
+  }
+}
