@@ -143,7 +143,7 @@ List<FilaClasificacion> clasificacion(
     });
 }
 
-/// Presupuesto para la próxima jornada: el inicial más lo ganado por cada
-/// punto de liga conseguido hasta ahora.
-int presupuestoDe(FilaClasificacion fila, [ConfigLiga config = const ConfigLiga()]) =>
-    config.presupuestoInicial + fila.puntos * config.millonesPorPuntoLiga;
+/// Presupuesto para la próxima jornada: el inicial, más lo ganado por cada
+/// punto de liga conseguido hasta ahora, más [extra] (por ejemplo, el álbum).
+int presupuestoDe(FilaClasificacion fila, [ConfigLiga config = const ConfigLiga(), int extra = 0]) =>
+    config.presupuestoInicial + fila.puntos * config.millonesPorPuntoLiga + extra;

@@ -37,6 +37,14 @@ class Partida extends ChangeNotifier {
   static const amigos = [yo, 'Jose', 'Ana', 'Luis', 'Marta', 'Sara', 'Dani', 'Lucía', 'Iker', 'Nora'];
   static const _clave = 'liga_prueba_v1';
   static const config = ConfigLiga();
+  static const reglasAlbum = ReglasAlbum();
+  static final Map<int, List<int>> jugadoresPorEquipo = () {
+    final m = <int, List<int>>{};
+    for (final j in catalogo) {
+      (m[j.equipoId] ??= []).add(j.id);
+    }
+    return m;
+  }();
 
   int semilla = Random().nextInt(1 << 30);
   int jornada = 1;
@@ -51,6 +59,14 @@ class Partida extends ChangeNotifier {
   Map<String, List<Jugador>> alineacionesRivales = {};
   List<ResultadoGuardado> resultados = [];
   JornadaSimulada? ultima;
+
+  /// Cromos desbloqueados de cada participante (ids de jugador).
+  Map<String, Set<int>> album = {};
+
+  /// Lo que he conseguido en el álbum en la última jornada jugada.
+  List<int> nuevosCromos = [];
+  Set<int> equiposCompletadosAhora = {};
+  bool albumCompletadoAhora = false;
 
   SharedPreferences? _prefs;
 
@@ -74,8 +90,16 @@ class Partida extends ChangeNotifier {
   List<FilaClasificacion> get tabla =>
       clasificacion(amigos, resultados.map((r) => r.resultado), config);
 
-  int presupuesto(String participante) =>
-      presupuestoDe(tabla.firstWhere((f) => f.participante == participante), config);
+  EstadoAlbum estadoAlbum(String participante) =>
+      reglasAlbum.estado(album[participante] ?? const {}, jugadoresPorEquipo);
+
+  bool tengoCromo(int jugadorId) => album[yo]?.contains(jugadorId) ?? false;
+
+  int presupuesto(String participante) => presupuestoDe(
+        tabla.firstWhere((f) => f.participante == participante),
+        config,
+        estadoAlbum(participante).millonesExtra,
+      );
 
   int get miPresupuesto => presupuesto(yo);
   int get gastado => costeAlineacion(miAlineacion);
@@ -163,6 +187,19 @@ class Partida extends ChangeNotifier {
     }
     ultima = simulada;
     jugada = true;
+
+    // Álbum: los 11 alineados se desbloquean.
+    final antes = estadoAlbum(yo);
+    nuevosCromos = [
+      for (final j in miAlineacion)
+        if (!tengoCromo(j.id)) j.id,
+    ];
+    for (final a in amigos) {
+      (album[a] ??= {}).addAll(alineacionDe(a).map((j) => j.id));
+    }
+    final despues = estadoAlbum(yo);
+    equiposCompletadosAhora = despues.equiposCompletos.difference(antes.equiposCompletos);
+    albumCompletadoAhora = despues.albumCompleto && !antes.albumCompleto;
     _cambio();
   }
 
@@ -172,10 +209,17 @@ class Partida extends ChangeNotifier {
     jugada = false;
     ultima = null;
     alineacionesRivales = {};
+    nuevosCromos = [];
+    equiposCompletadosAhora = {};
+    albumCompletadoAhora = false;
     _cambio();
   }
 
   void reiniciar() {
+    album = {};
+    nuevosCromos = [];
+    equiposCompletadosAhora = {};
+    albumCompletadoAhora = false;
     semilla = Random().nextInt(1 << 30);
     jornada = 1;
     jugada = false;
@@ -213,12 +257,23 @@ class Partida extends ChangeNotifier {
       resultados = [
         for (final r in m['resultados'] as List) ResultadoGuardado.fromJson(r as Map<String, dynamic>),
       ];
-      // Si la jornada ya estaba jugada, se vuelve a simular igual (es determinista).
+      album = {
+        for (final e in (m['album'] as Map? ?? const {}).entries)
+          e.key as String: {...(e.value as List).cast<int>()},
+      };
       if (m['jugada'] == true) {
-        final yaJugada = resultados.where((r) => r.jornada == jornada).toList();
-        resultados.removeWhere((r) => r.jornada == jornada);
-        jugarJornada();
-        if (!jugada) resultados.addAll(yaJugada);
+        // La simulación es determinista: se recalcula igual para ver los puntos.
+        jugada = true;
+        ultima = simularJornada(semilla, jornada);
+        alineacionesRivales = {
+          for (final e in (m['rivales'] as Map? ?? const {}).entries)
+            e.key as String: [
+              for (final id in (e.value as List).cast<int>()) ?jugadorPorId[id],
+            ],
+        };
+        nuevosCromos = [...(m['nuevos'] as List? ?? const []).cast<int>()];
+        equiposCompletadosAhora = {...(m['completados'] as List? ?? const []).cast<int>()};
+        albumCompletadoAhora = m['albumCompletado'] == true;
       }
       notifyListeners();
     } catch (e) {
@@ -236,6 +291,11 @@ class Partida extends ChangeNotifier {
         'formacion': formacion.nombre,
         'alineacion': [for (final j in miAlineacion) j.id],
         'resultados': [for (final r in resultados) r.toJson()],
+        'album': {for (final e in album.entries) e.key: e.value.toList()},
+        'rivales': {for (final e in alineacionesRivales.entries) e.key: [for (final j in e.value) j.id]},
+        'nuevos': nuevosCromos,
+        'completados': equiposCompletadosAhora.toList(),
+        'albumCompletado': albumCompletadoAhora,
       }),
     );
   }

@@ -23,6 +23,8 @@ flutter run
   pasarte del presupuesto. "Rellenar" completa los huecos vacíos.
 - **Jornada**: tu rival, el resultado y los puntos de cada jugador (toca uno
   para ver su carta y el desglose).
+- **Álbum**: los cromos de cada equipo; se desbloquean al alinear a los
+  jugadores. 15 de un equipo: +10 M; todos los equipos: +50 M.
 - **Clasificación**: puntos, desempate y presupuesto de cada uno.
 
 Los jugadores de `lib/datos/jugadores.dart` son de prueba (LaLiga 2025-26, puede

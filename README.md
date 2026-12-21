@@ -11,7 +11,7 @@ Gana quien sume más puntos según cómo jugaron esos futbolistas de verdad.
 
 | Parte | Estado |
 |---|---|
-| Reglamento | ✅ versión 0.1 |
+| Reglamento | ✅ versión 0.2 (con álbum de cromos) |
 | Motor de reglas (`motor/`, Dart) | ✅ puntos, alineaciones, calendario, clasificación, presupuesto |
 | Prueba de datos con API-Football | ✅ con datos de ejemplo · ⏳ falta probar con una clave real |
 | Precios de los jugadores | ⏳ |
@@ -37,6 +37,7 @@ jornada cuando acaban los partidos).
 | `lib/src/alineacion.dart` | Formaciones válidas y errores de una alineación |
 | `lib/src/calendario.dart` | Sorteo de rivales por vueltas, secreto jornada a jornada |
 | `lib/src/liga.dart` | Enfrentamientos, aplazados, clasificación y presupuesto |
+| `lib/src/album.dart` | Álbum: equipos completos y presupuesto extra |
 | `lib/src/api_football.dart` | Convierte las respuestas de API-Football |
 | `bin/prueba_jornada.dart` | Prueba de datos: puntos de una jornada real |
 

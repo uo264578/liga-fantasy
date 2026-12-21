@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'estado/partida.dart';
+import 'pantallas/album.dart';
 import 'pantallas/alineacion.dart';
 import 'pantallas/clasificacion.dart';
 import 'pantallas/jornada.dart';
@@ -79,6 +80,7 @@ class _InicioState extends State<Inicio> {
         final pantallas = [
           PantallaAlineacion(p, irAJornada: () => setState(() => pestana = 1)),
           PantallaJornada(p, irAAlineacion: () => setState(() => pestana = 0)),
+          PantallaAlbum(p),
           PantallaClasificacion(p),
         ];
         return Scaffold(
@@ -90,6 +92,7 @@ class _InicioState extends State<Inicio> {
             destinations: const [
               NavigationDestination(icon: Icon(Icons.sports_soccer), label: 'Alineación'),
               NavigationDestination(icon: Icon(Icons.flash_on), label: 'Jornada'),
+              NavigationDestination(icon: Icon(Icons.collections_bookmark), label: 'Álbum'),
               NavigationDestination(icon: Icon(Icons.emoji_events), label: 'Clasificación'),
             ],
           ),

@@ -1,6 +1,6 @@
 # Reglamento de Liga Fantasy
 
-> Versión 0.1. Todo lo que tiene un número (presupuesto, puntos…) se puede ajustar.
+> Versión 0.2. Todo lo que tiene un número (presupuesto, puntos…) se puede ajustar.
 
 ## 1. La idea
 
@@ -37,7 +37,8 @@ Eso da 7 formaciones: **3-4-3, 3-5-2, 4-3-3, 4-4-2, 4-5-1, 5-3-2 y 5-4-1**.
 - Por cada **punto de liga** conseguido (ver el apartado 5) se ganan **5 millones** más
   para las jornadas siguientes, como mucho 15 M por jornada. Quien crea la liga
   puede ponerlo a 1 M por punto para que esté más igualado.
-- Presupuesto de una jornada = 200 M + puntos de liga acumulados × 5 M.
+- Presupuesto de una jornada = 200 M + puntos de liga acumulados × 5 M + extra
+  del álbum (apartado 7).
 - **Precios fijos** toda la temporada (por ejemplo Mbappé 100 M). Se calcularán
   con una fórmula a partir de la temporada anterior y se podrán corregir a mano.
 
@@ -110,7 +111,18 @@ Cada futbolista se muestra como una carta (ejemplo en `docs/carta/`):
   las siglas del club.
 - El color del borde según el precio (bronce, plata, oro y especial).
 
-## 7. Pendiente de decidir
+## 7. Álbum de cromos
+
+- Cada equipo de LaLiga tiene su página en el álbum con todos sus jugadores.
+- Cuando juegas una jornada, **los 11 jugadores que alineaste se desbloquean** en
+  tu álbum (si ya los tenías, no pasa nada).
+- Con **15 cromos de un equipo** ese equipo queda completo y ganas **+10 M** de
+  presupuesto en todas las jornadas siguientes. Si un equipo tiene menos de 15
+  jugadores en el juego, hay que tenerlos todos.
+- Si completas **todos los equipos**: **+50 M** más.
+- Así compensa ir variando de jugadores en vez de poner siempre los mismos.
+
+## 8. Pendiente de decidir
 
 - Fórmula exacta de los precios.
 - Si habrá capitán (puntos dobles).

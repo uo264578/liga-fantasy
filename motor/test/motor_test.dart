@@ -206,4 +206,40 @@ void main() {
     final aplazado = PartidoApi.desdeJson((datos['partidos'] as List)[1]['fixture']);
     expect(aplazado.estado, EstadoPartidoReal.aplazado);
   });
+
+  group('Álbum', () {
+    const reglas = ReglasAlbum();
+    final equipos = {
+      1: [for (var i = 1; i <= 25; i++) i], // equipo con 25 jugadores
+      2: [for (var i = 101; i <= 110; i++) i], // equipo con solo 10
+    };
+
+    test('15 cromos completan un equipo y dan 10 M', () {
+      final e = reglas.estado({for (var i = 1; i <= 15; i++) i}, equipos);
+      expect(e.conseguidosPorEquipo[1], 15);
+      expect(e.equiposCompletos, {1});
+      expect(e.millonesExtra, 10);
+    });
+
+    test('con 14 todavía no', () {
+      expect(reglas.estado({for (var i = 1; i <= 14; i++) i}, equipos).millonesExtra, 0);
+    });
+
+    test('si el equipo tiene menos de 15, hay que tenerlos todos', () {
+      expect(reglas.estado({for (var i = 101; i <= 109; i++) i}, equipos).equiposCompletos, isEmpty);
+      expect(reglas.estado({for (var i = 101; i <= 110; i++) i}, equipos).equiposCompletos, {2});
+    });
+
+    test('completar todos los equipos da 50 M más', () {
+      final todos = {for (final l in equipos.values) ...l};
+      final e = reglas.estado(todos, equipos);
+      expect(e.albumCompleto, isTrue);
+      expect(e.millonesExtra, 10 + 10 + 50);
+    });
+
+    test('el álbum se suma al presupuesto', () {
+      final fila = FilaClasificacion('Pedro')..puntos = 6;
+      expect(presupuestoDe(fila, const ConfigLiga(), 20), 200 + 30 + 20);
+    });
+  });
 }

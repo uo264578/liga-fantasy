@@ -12,3 +12,4 @@ export 'src/alineacion.dart';
 export 'src/calendario.dart';
 export 'src/liga.dart';
 export 'src/api_football.dart';
+export 'src/album.dart';

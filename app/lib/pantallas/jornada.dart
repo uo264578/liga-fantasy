@@ -50,6 +50,7 @@ class PantallaJornada extends StatelessWidget {
             label: Text('Siguiente jornada (${p.jornada + 1})'),
           ),
         ),
+        if (p.nuevosCromos.isNotEmpty) _NovedadesAlbum(p),
         _Titulo('Tu 11'),
         ..._puntosDe(context, p, Partida.yo),
         _Titulo('El 11 de ${p.rival}'),
@@ -197,6 +198,48 @@ class _FilaEnfrentamiento extends StatelessWidget {
               style: titulo.copyWith(fontSize: 17, color: r == null ? Colors.white54 : colorOro)),
         ),
         Expanded(child: Text(e.visitante, style: titulo.copyWith(fontSize: 17))),
+      ]),
+    );
+  }
+}
+
+class _NovedadesAlbum extends StatelessWidget {
+  const _NovedadesAlbum(this.partida);
+  final Partida partida;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = partida;
+    final reglas = Partida.reglasAlbum;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colorOro.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colorOro.withValues(alpha: 0.7)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.collections_bookmark, color: colorOro),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text('+${p.nuevosCromos.length} cromos nuevos en tu álbum',
+                style: titulo.copyWith(fontSize: 17, color: colorOro)),
+          ),
+        ]),
+        for (final id in p.equiposCompletadosAhora)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('¡Has completado ${equipoPorId[id]!.nombre}! +${reglas.millonesPorEquipo} M para siempre',
+                style: titulo.copyWith(fontSize: 15, color: colorVerde)),
+          ),
+        if (p.albumCompletadoAhora)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('¡ÁLBUM COMPLETO! +${reglas.millonesAlbumCompleto} M',
+                style: titulo.copyWith(fontSize: 17, color: colorVerde)),
+          ),
       ]),
     );
   }

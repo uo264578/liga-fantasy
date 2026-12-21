@@ -69,8 +69,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Siguiente jornada'), findsOneWidget);
 
+    await tester.tap(find.text('Álbum').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Equipos completos'), findsOneWidget);
+
     await tester.tap(find.text('Clasificación'));
     await tester.pumpAndSettle();
-    expect(find.text('Jose'), findsOneWidget);
+    expect(find.text('Jugador'), findsOneWidget);
+  });
+
+  test('jugar una jornada desbloquea los 11 cromos y el álbum suma presupuesto', () {
+    final p = Partida();
+    p.autocompletar();
+    final ids = p.miAlineacion.map((j) => j.id).toSet();
+    p.jugarJornada();
+    expect(p.album[Partida.yo], ids);
+    expect(p.nuevosCromos.toSet(), ids);
+    expect(p.album.length, Partida.amigos.length);
+
+    // Simula tener completo un equipo entero.
+    p.album[Partida.yo]!.addAll(Partida.jugadoresPorEquipo[1]!);
+    final fila = p.tabla.firstWhere((f) => f.participante == Partida.yo);
+    final extra = p.estadoAlbum(Partida.yo).millonesExtra;
+    expect(extra, greaterThanOrEqualTo(10));
+    expect(p.presupuesto(Partida.yo), 200 + fila.puntos * 5 + extra);
   });
 }
