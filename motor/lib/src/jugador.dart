@@ -12,7 +12,7 @@ class Jugador {
     this.dorsal,
   });
 
-  /// Mismo id que en API-Football, para cruzar las estadísticas.
+  /// Mismo id que en la fuente de datos (ESPN), para cruzar las estadísticas.
   final int id;
   final String nombre;
   final int equipoId;

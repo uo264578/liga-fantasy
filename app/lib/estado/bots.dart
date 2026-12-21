@@ -41,16 +41,16 @@ List<Jugador> alineacionAleatoria(int presupuesto, Random azar,
   var queda = presupuesto - costeAlineacion(elegidos);
   for (var i = 0; i < huecos.length; i++) {
     final reserva = reservaPara(huecos.skip(i + 1));
+    final disponible = queda - reserva;
     final candidatos = catalogo
-        .where((j) =>
-            j.posicion == huecos[i] &&
-            j.precio <= queda - reserva &&
-            !elegidos.any((e) => e.id == j.id))
-        .toList()
-      ..sort((a, b) => b.precio.compareTo(a.precio));
+        .where((j) => j.posicion == huecos[i] && j.precio <= disponible && !elegidos.any((e) => e.id == j.id))
+        .toList();
     if (candidatos.isEmpty) break;
-    // Prefiere jugadores caros, pero con algo de azar.
-    final indice = min(candidatos.length - 1, (pow(azar.nextDouble(), 2) * candidatos.length * 0.8).floor());
+    // Intenta gastar el presupuesto repartido entre los huecos que quedan,
+    // con algo de azar para que no salga siempre lo mismo.
+    final objetivo = (queda / (huecos.length - i)) * (0.6 + azar.nextDouble() * 0.9);
+    candidatos.sort((a, b) => (a.precio - objetivo).abs().compareTo((b.precio - objetivo).abs()));
+    final indice = azar.nextInt(min(6, candidatos.length));
     final elegido = candidatos[indice];
     elegidos.add(elegido);
     queda -= elegido.precio;

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../estado/partida.dart';
 import '../main.dart';
+import 'bienvenida.dart';
 
 class PantallaClasificacion extends StatelessWidget {
   const PantallaClasificacion(this.partida, {super.key});
@@ -29,7 +30,8 @@ class PantallaClasificacion extends StatelessWidget {
       ]),
       const Padding(
         padding: EdgeInsets.fromLTRB(4, 0, 4, 12),
-        child: Text('Liga de prueba con 9 amigos simulados. Victoria 3, empate 1, derrota 0; cada punto da 5 M.',
+        child: Text('Liga con 9 amigos de prueba (eligen su 11 al azar) y puntos de los partidos reales. '
+            'Victoria 3, empate 1, derrota 0; cada punto da 5 M.',
             style: TextStyle(color: Colors.white60)),
       ),
       Container(
@@ -84,15 +86,15 @@ class PantallaClasificacion extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('¿Empezar una liga nueva?'),
-        content: const Text('Se borran los resultados y tu alineación.'),
+        content: const Text('Se borran los resultados, el álbum y tu alineación.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
           FilledButton(
             onPressed: () {
-              partida.reiniciar();
               Navigator.pop(context);
+              Navigator.push(context, MaterialPageRoute(builder: (_) => Bienvenida(partida, alTerminar: () => Navigator.pop(context))));
             },
-            child: const Text('Empezar'),
+            child: const Text('Sí'),
           ),
         ],
       ),

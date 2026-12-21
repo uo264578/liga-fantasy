@@ -21,15 +21,34 @@ class Cabecera extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text('Jornada ${p.jornada}', style: titulo.copyWith(fontSize: 26)),
-          const Spacer(),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(children: [
+                Text('Jornada ${p.jornada}', style: titulo.copyWith(fontSize: 26)),
+                const SizedBox(width: 8),
+                if (!p.finTemporada)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(6)),
+                    child: Text('LaLiga J${p.jornadaLaLiga}',
+                        style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                  ),
+              ]),
+            ),
+          ),
+          const SizedBox(width: 8),
           const Icon(Icons.person, size: 18, color: Colors.white70),
           const SizedBox(width: 4),
-          Flexible(
-            child: Text('vs ${p.rival}',
-                overflow: TextOverflow.ellipsis, style: titulo.copyWith(fontSize: 20, color: colorOro)),
-          ),
+          Text('vs ${p.rival}', style: titulo.copyWith(fontSize: 20, color: colorOro)),
         ]),
+        if (p.directo && !p.cerrada && p.cierre != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('Se cierra el ${fechaCorta(p.cierre!)} (empieza la jornada real)',
+                style: const TextStyle(fontSize: 12, color: Colors.white60)),
+          ),
         if (mostrarPresupuesto) ...[
           const SizedBox(height: 8),
           Row(children: [
@@ -83,15 +102,25 @@ class FilaJugador extends StatelessWidget {
 }
 
 /// Ventana con la carta grande y, si hay, el desglose de puntos.
-Future<void> verCarta(BuildContext context, Jugador j, {DesglosePuntos? desglose, bool jugo = true}) {
+const _dias = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+
+/// "sáb 20/12 21:00" en hora local.
+String fechaCorta(DateTime f) {
+  final l = f.toLocal();
+  String dos(int n) => n.toString().padLeft(2, '0');
+  return '${_dias[l.weekday - 1]} ${l.day}/${l.month} ${dos(l.hour)}:${dos(l.minute)}';
+}
+
+Future<void> verCarta(BuildContext context, Jugador j,
+    {DesglosePuntos? desglose, bool jugo = true, bool pendiente = false}) {
   return showDialog(
     context: context,
     builder: (context) => Dialog(
       backgroundColor: Colors.transparent,
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          CartaJugador(j, ancho: 260, puntos: desglose?.total ?? (jugo ? null : 0)),
-          if (desglose != null || !jugo) ...[
+          CartaJugador(j, ancho: 260, puntos: pendiente ? null : desglose?.total ?? (jugo ? null : 0)),
+          if (desglose != null || !jugo || pendiente) ...[
             const SizedBox(height: 12),
             Container(
               width: 260,
@@ -100,7 +129,9 @@ Future<void> verCarta(BuildContext context, Jugador j, {DesglosePuntos? desglose
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text('Puntos de la jornada', style: titulo.copyWith(fontSize: 18)),
                 const SizedBox(height: 6),
-                if (desglose == null || desglose.conceptos.isEmpty)
+                if (pendiente)
+                  const Text('Su partido todavía no ha terminado.')
+                else if (desglose == null || desglose.conceptos.isEmpty)
                   const Text('No jugó: 0 puntos')
                 else
                   for (final c in desglose.conceptos)

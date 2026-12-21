@@ -1,6 +1,6 @@
 # Reglamento de Liga Fantasy
 
-> Versión 0.2. Todo lo que tiene un número (presupuesto, puntos…) se puede ajustar.
+> Versión 0.3. Todo lo que tiene un número (presupuesto, puntos…) se puede ajustar.
 
 ## 1. La idea
 
@@ -17,7 +17,9 @@ jueguen esos futbolistas en sus partidos de verdad.
 - **Se pueden repetir jugadores entre amigos.** Tú y tu rival podéis llevar a
   Mbappé a la vez; dentro de tu 11, cada jugador solo una vez.
 - La alineación se **cierra cuando empieza el primer partido** de la jornada.
-  Si no haces alineación, sumas 0.
+  Si no haces alineación (o está incompleta), sumas 0.
+- Se puede jugar **en directo** (empezando en la próxima jornada real) o
+  **repetir la temporada** desde la jornada 1 con los partidos ya jugados.
 
 ### Formaciones
 
@@ -39,12 +41,14 @@ Eso da 7 formaciones: **3-4-3, 3-5-2, 4-3-3, 4-4-2, 4-5-1, 5-3-2 y 5-4-1**.
   puede ponerlo a 1 M por punto para que esté más igualado.
 - Presupuesto de una jornada = 200 M + puntos de liga acumulados × 5 M + extra
   del álbum (apartado 7).
-- **Precios fijos** toda la temporada (por ejemplo Mbappé 100 M). Se calcularán
-  con una fórmula a partir de la temporada anterior y se podrán corregir a mano.
+- **Precios fijos.** Se calculan una vez con los puntos que lleva cada jugador
+  en la temporada: el mejor vale 100 M y quien no ha jugado, 3 M. Los
+  jugadores que lleguen después (fichajes) reciben su precio al aparecer.
 
 ## 4. Puntos de cada futbolista
 
-Se calculan con las estadísticas reales del partido (de API-Football).
+Se calculan con las estadísticas reales del partido (fuente: la API pública de
+ESPN, gratuita).
 
 | Concepto | POR | DEF | MED | DEL |
 |---|---|---|---|---|
@@ -62,7 +66,11 @@ Se calculan con las estadísticas reales del partido (de API-Football).
 | Amarilla | −1 | −1 | −1 | −1 |
 | Roja (la doble amarilla cuenta la primera amarilla y la roja) | −3 | −3 | −3 | −3 |
 
-Además, según la **nota del partido** (0 a 10):
+Además, según la **nota del partido** (3 a 10). Como la fuente gratuita no da
+notas, **la calcula el juego** con las estadísticas: parte de 6 y suma o resta
+por goles, asistencias, tiros a puerta, paradas, portería a cero o goles
+encajados, tarjetas, goles en propia, penaltis, faltas, fueras de juego y si su
+equipo ganó o perdió. Quien juega menos de 30 minutos se queda cerca del 6.
 
 | Nota | Puntos |
 |---|---|
@@ -95,6 +103,8 @@ Si el jugador no juega ni un minuto: **0 puntos**, sin nada más.
 
 ### Partidos aplazados
 
+- La jornada es la de LaLiga (de la 1 a la 38). Un partido aplazado sigue
+  perteneciendo a su jornada aunque se juegue semanas después.
 - Si se aplaza un partido real, los jugadores de esos equipos quedan **pendientes**.
 - Los enfrentamientos en los que alguien lleve a uno de esos jugadores no se
   cierran **hasta que se juegue el partido**. Entonces se suman los puntos de

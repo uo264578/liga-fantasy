@@ -6,64 +6,49 @@ import 'package:motor/motor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../datos/jugadores.dart';
+import '../datos/laliga.dart';
 import 'bots.dart';
-import 'simulador.dart';
 
-class ResultadoGuardado {
-  const ResultadoGuardado(this.jornada, this.local, this.visitante, this.puntosLocal, this.puntosVisitante);
-  final int jornada;
-  final String local;
-  final String visitante;
-  final int puntosLocal;
-  final int puntosVisitante;
-
-  ResultadoEnfrentamiento get resultado => ResultadoEnfrentamiento(
-        emparejamiento: Emparejamiento(local, visitante),
-        puntosLocal: puntosLocal,
-        puntosVisitante: puntosVisitante,
-        pendiente: false,
-      );
-
-  Map<String, dynamic> toJson() =>
-      {'j': jornada, 'l': local, 'v': visitante, 'pl': puntosLocal, 'pv': puntosVisitante};
-
-  factory ResultadoGuardado.fromJson(Map<String, dynamic> m) => ResultadoGuardado(
-      m['j'] as int, m['l'] as String, m['v'] as String, m['pl'] as int, m['pv'] as int);
-}
-
-/// Estado de la liga de prueba (todo en el móvil, sin servidor todavía).
+/// Estado de la liga (todo en el móvil, sin servidor todavía). Los puntos
+/// salen de los partidos reales de LaLiga.
 class Partida extends ChangeNotifier {
   static const yo = 'Tú';
   static const amigos = [yo, 'Jose', 'Ana', 'Luis', 'Marta', 'Sara', 'Dani', 'Lucía', 'Iker', 'Nora'];
-  static const _clave = 'liga_prueba_v1';
+  static const _clave = 'liga_real_v1';
   static const config = ConfigLiga();
   static const reglasAlbum = ReglasAlbum();
-  static final Map<int, List<int>> jugadoresPorEquipo = () {
+  static const reglas = ReglasPuntuacion();
+
+  static Map<int, List<int>> get jugadoresPorEquipo {
     final m = <int, List<int>>{};
     for (final j in catalogo) {
       (m[j.equipoId] ??= []).add(j.id);
     }
     return m;
-  }();
+  }
+
+  /// false hasta que se elige cómo empezar la liga.
+  bool empezada = false;
+
+  /// Jornada de LaLiga en la que empieza nuestra liga.
+  int inicio = 1;
+
+  /// true: se juega en directo (las alineaciones se cierran solas al empezar
+  /// la jornada real). false: repetición de jornadas ya jugadas.
+  bool directo = false;
 
   int semilla = Random().nextInt(1 << 30);
+
+  /// Jornada de nuestra liga (empieza en 1).
   int jornada = 1;
-
-  /// true cuando la jornada actual ya se ha jugado (simulado).
-  bool jugada = false;
   Formacion formacion = formacionesValidas.firstWhere((f) => f.nombre == '4-3-3');
-
-  /// Mi alineación por huecos: cada línea tiene tantos huecos como pide la
-  /// formación; null = hueco vacío.
   Map<Posicion, List<Jugador?>> huecos = {};
-  Map<String, List<Jugador>> alineacionesRivales = {};
-  List<ResultadoGuardado> resultados = [];
-  JornadaSimulada? ultima;
 
-  /// Cromos desbloqueados de cada participante (ids de jugador).
+  /// Alineaciones cerradas de cada jornada: jornada -> participante -> ids.
+  Map<int, Map<String, List<int>>> cerradas = {};
+
+  /// Cromos desbloqueados de cada participante.
   Map<String, Set<int>> album = {};
-
-  /// Lo que he conseguido en el álbum en la última jornada jugada.
   List<int> nuevosCromos = [];
   Set<int> equiposCompletadosAhora = {};
   bool albumCompletadoAhora = false;
@@ -74,21 +59,85 @@ class Partida extends ChangeNotifier {
     _ajustarHuecos();
   }
 
+  // ---- Jornadas -------------------------------------------------------------
+
+  int get jornadasLaLiga => datosLiga.jornadas.length;
+  int laLigaDe(int j) => inicio + j - 1;
+  int get jornadaLaLiga => laLigaDe(jornada);
+  bool get finTemporada => jornadaLaLiga > jornadasLaLiga;
+
+  /// Jornada de LaLiga que se está jugando ahora mismo en la vida real.
+  int get jornadaRealEnCurso => datosLiga.jornadaEnCurso;
+
   Calendario get calendario => Calendario(amigos, semilla);
   JornadaFantasy get jornadaActual => calendario.jornada(jornada);
-  Emparejamiento get miEnfrentamiento =>
-      jornadaActual.emparejamientos.firstWhere((e) => e.incluye(yo));
+  Emparejamiento get miEnfrentamiento => jornadaActual.emparejamientos.firstWhere((e) => e.incluye(yo));
   String get rival => miEnfrentamiento.rivalDe(yo)!;
+
+  bool get cerrada => cerradas.containsKey(jornada);
+
+  /// Cuándo se cierran las alineaciones (al empezar el primer partido real).
+  DateTime? get cierre => finTemporada ? null : datosLiga.inicioJornada(jornadaLaLiga);
+
+  /// Se puede pasar a la siguiente cuando la jornada real ha terminado
+  /// (los aplazados quedan pendientes y se suman cuando se jueguen).
+  bool get puedeAvanzar => cerrada && !finTemporada && datosLiga.jornadaTerminada(jornadaLaLiga);
+
+  // Cachés: se vacían en cada cambio (ver notifyListeners).
+  final Map<int, PuntosJornada> _puntos = {};
+  List<FilaClasificacion>? _tabla;
+
+  @override
+  void notifyListeners() {
+    _puntos.clear();
+    _tabla = null;
+    super.notifyListeners();
+  }
+
+  PuntosJornada puntosDe(int j) => _puntos[j] ??= datosLiga.puntosDeJornada(laLigaDe(j), reglas);
+  PuntosJornada get puntosActuales => puntosDe(jornada);
+
+  /// Puntos de un jugador en la jornada actual (null si su partido no ha terminado).
+  int? puntosJugador(Jugador j) => cerrada ? puntosActuales.puntosDe(j) : null;
+  DesglosePuntos? desgloseJugador(Jugador j) => puntosActuales.puntosPorJugador[j.id];
+
+  List<Jugador> _ids(List<int> ids) => [for (final id in ids) ?jugadorPorId[id]];
 
   List<Jugador> get miAlineacion => [
         for (final p in Posicion.values) ...?huecos[p]?.whereType<Jugador>(),
       ];
 
-  List<Jugador> alineacionDe(String participante) =>
-      participante == yo ? miAlineacion : (alineacionesRivales[participante] ?? const []);
+  List<Jugador> alineacionDe(String participante, [int? j]) {
+    final n = j ?? jornada;
+    if (participante == yo && n == jornada && !cerrada) return miAlineacion;
+    return _ids(cerradas[n]?[participante] ?? const []);
+  }
 
-  List<FilaClasificacion> get tabla =>
-      clasificacion(amigos, resultados.map((r) => r.resultado), config);
+  /// Resultados de una jornada (calculados con los datos reales).
+  List<ResultadoEnfrentamiento> resultadosDe(int j) {
+    final lineas = cerradas[j];
+    if (lineas == null) return const [];
+    final puntos = puntosDe(j);
+    final alineaciones = {for (final e in lineas.entries) e.key: _ids(e.value)};
+    return [
+      for (final e in calendario.jornada(j).emparejamientos) resolverEnfrentamiento(e, alineaciones, puntos),
+    ];
+  }
+
+  ResultadoEnfrentamiento? get miResultado =>
+      resultadosDe(jornada).where((r) => r.emparejamiento.incluye(yo)).firstOrNull;
+
+  List<ResultadoEnfrentamiento> get todosLosResultados => [
+        for (final j in cerradas.keys) ...resultadosDe(j),
+      ];
+
+  List<FilaClasificacion> get tabla => _tabla ??= clasificacion(amigos, todosLosResultados, config);
+
+  /// Enfrentamientos de jornadas anteriores que siguen pendientes por aplazados.
+  int get pendientes => [
+        for (final j in cerradas.keys)
+          if (j != jornada) ...resultadosDe(j).where((r) => r.pendiente),
+      ].length;
 
   EstadoAlbum estadoAlbum(String participante) =>
       reglasAlbum.estado(album[participante] ?? const {}, jugadoresPorEquipo);
@@ -105,12 +154,33 @@ class Partida extends ChangeNotifier {
   int get gastado => costeAlineacion(miAlineacion);
   List<String> get errores => erroresAlineacion(miAlineacion, miPresupuesto);
 
-  List<ResultadoGuardado> resultadosDe(int numero) =>
-      resultados.where((r) => r.jornada == numero).toList();
+  // ---- Empezar ------------------------------------------------------------------
 
-  int? puntosDe(Jugador j) => ultima == null ? null : (ultima!.puntos[j.id]?.total ?? 0);
+  /// Repetición: empieza en la jornada 1 de LaLiga con lo ya jugado.
+  /// Directo: empieza en la próxima jornada real que no haya empezado.
+  void empezar({required bool enDirecto}) {
+    semilla = Random().nextInt(1 << 30);
+    directo = enDirecto;
+    if (enDirecto) {
+      var j = jornadaRealEnCurso;
+      if (j <= jornadasLaLiga && datosLiga.inicioJornada(j).isBefore(DateTime.now())) j++;
+      inicio = j;
+    } else {
+      inicio = 1;
+    }
+    jornada = 1;
+    cerradas = {};
+    album = {};
+    nuevosCromos = [];
+    equiposCompletadosAhora = {};
+    albumCompletadoAhora = false;
+    huecos.clear();
+    _ajustarHuecos();
+    empezada = true;
+    _cambio();
+  }
 
-  // ---- Cambios en la alineación ------------------------------------------
+  // ---- Alineación -------------------------------------------------------------
 
   int cuantosPor(Posicion p) => switch (p) {
         Posicion.portero => 1,
@@ -123,29 +193,26 @@ class Partida extends ChangeNotifier {
     for (final p in Posicion.values) {
       final actuales = [...?huecos[p]?.whereType<Jugador>()];
       final n = cuantosPor(p);
-      huecos[p] = [
-        for (var i = 0; i < n; i++) i < actuales.length ? actuales[i] : null,
-      ];
+      huecos[p] = [for (var i = 0; i < n; i++) i < actuales.length ? actuales[i] : null];
     }
   }
 
   void cambiarFormacion(Formacion f) {
-    if (jugada) return;
+    if (cerrada) return;
     formacion = f;
     _ajustarHuecos();
     _cambio();
   }
 
   void ponerJugador(Posicion p, int hueco, Jugador? j) {
-    if (jugada) return;
+    if (cerrada) return;
     huecos[p]![hueco] = j;
     _cambio();
   }
 
   void autocompletar() {
-    if (jugada) return;
-    final fijos = miAlineacion;
-    final nueva = alineacionAleatoria(miPresupuesto, Random(), formacion: formacion, fijos: fijos);
+    if (cerrada) return;
+    final nueva = alineacionAleatoria(miPresupuesto, Random(), formacion: formacion, fijos: miAlineacion);
     for (final p in Posicion.values) {
       huecos[p] = [...nueva.where((j) => j.posicion == p)];
     }
@@ -154,49 +221,31 @@ class Partida extends ChangeNotifier {
   }
 
   void vaciar() {
-    if (jugada) return;
+    if (cerrada) return;
     huecos.clear();
     _ajustarHuecos();
     _cambio();
   }
 
-  // ---- Jornadas -------------------------------------------------------------
+  // ---- Cerrar y avanzar ---------------------------------------------------------
 
-  /// Simula la jornada de LaLiga y resuelve los enfrentamientos.
-  void jugarJornada() {
-    if (jugada || errores.isNotEmpty) return;
+  /// Cierra las alineaciones de la jornada. [forzar] permite cerrar con una
+  /// alineación incompleta (cuando empieza la jornada real y no la acabaste).
+  void cerrarJornada({bool forzar = false}) {
+    if (cerrada || finTemporada || (!forzar && errores.isNotEmpty)) return;
     final azar = Random(semilla + jornada * 31);
-    alineacionesRivales = {
-      for (final a in amigos)
-        if (a != yo) a: alineacionAleatoria(presupuesto(a), azar),
+    final lineas = <String, List<int>>{
+      yo: [if (errores.isEmpty) ...miAlineacion.map((j) => j.id)],
     };
-    final simulada = simularJornada(semilla, jornada);
-    final puntosJornada = PuntosJornada(
-      estadoPorEquipo: {
-        for (final p in simulada.partidos) ...{
-          p.localId: EstadoPartidoReal.terminado,
-          p.visitanteId: EstadoPartidoReal.terminado,
-        },
-      },
-      puntosPorJugador: simulada.puntos,
-    );
-    final alineaciones = {for (final a in amigos) a: alineacionDe(a)};
-    for (final e in jornadaActual.emparejamientos) {
-      final r = resolverEnfrentamiento(e, alineaciones, puntosJornada);
-      resultados.add(ResultadoGuardado(jornada, e.local, e.visitante, r.puntosLocal, r.puntosVisitante));
-    }
-    ultima = simulada;
-    jugada = true;
-
-    // Álbum: los 11 alineados se desbloquean.
-    final antes = estadoAlbum(yo);
-    nuevosCromos = [
-      for (final j in miAlineacion)
-        if (!tengoCromo(j.id)) j.id,
-    ];
     for (final a in amigos) {
-      (album[a] ??= {}).addAll(alineacionDe(a).map((j) => j.id));
+      if (a != yo) lineas[a] = alineacionAleatoria(presupuesto(a), azar).map((j) => j.id).toList();
     }
+    final antes = estadoAlbum(yo);
+    nuevosCromos = [for (final id in lineas[yo]!) if (!tengoCromo(id)) id];
+    for (final e in lineas.entries) {
+      (album[e.key] ??= {}).addAll(e.value);
+    }
+    cerradas[jornada] = lineas;
     final despues = estadoAlbum(yo);
     equiposCompletadosAhora = despues.equiposCompletos.difference(antes.equiposCompletos);
     albumCompletadoAhora = despues.albumCompleto && !antes.albumCompleto;
@@ -204,31 +253,26 @@ class Partida extends ChangeNotifier {
   }
 
   void siguienteJornada() {
-    if (!jugada) return;
+    if (!puedeAvanzar) return;
     jornada++;
-    jugada = false;
-    ultima = null;
-    alineacionesRivales = {};
     nuevosCromos = [];
     equiposCompletadosAhora = {};
     albumCompletadoAhora = false;
     _cambio();
   }
 
-  void reiniciar() {
-    album = {};
-    nuevosCromos = [];
-    equiposCompletadosAhora = {};
-    albumCompletadoAhora = false;
-    semilla = Random().nextInt(1 << 30);
-    jornada = 1;
-    jugada = false;
-    resultados = [];
-    alineacionesRivales = {};
-    ultima = null;
-    huecos.clear();
-    _ajustarHuecos();
-    _cambio();
+  /// En directo, si la jornada real ya empezó y no cerraste, se cierra sola.
+  void comprobarCierreAutomatico() {
+    final c = cierre;
+    if (empezada && directo && !cerrada && c != null && DateTime.now().isAfter(c)) {
+      cerrarJornada(forzar: true);
+    }
+  }
+
+  /// Avisar a la pantalla de que los datos de LaLiga han cambiado.
+  void datosActualizados() {
+    comprobarCierreAutomatico();
+    notifyListeners();
   }
 
   // ---- Guardar y cargar -------------------------------------------------------
@@ -244,37 +288,31 @@ class Partida extends ChangeNotifier {
       final texto = _prefs!.getString(_clave);
       if (texto == null) return;
       final m = jsonDecode(texto) as Map<String, dynamic>;
+      if (m['temporada'] != datosLiga.temporada) return; // temporada nueva: liga nueva
+      empezada = true;
       semilla = m['semilla'] as int;
+      inicio = m['inicio'] as int;
+      directo = m['directo'] as bool;
       jornada = m['jornada'] as int;
-      formacion = formacionesValidas.firstWhere((f) => f.nombre == m['formacion'],
-          orElse: () => formacion);
+      formacion = formacionesValidas.firstWhere((f) => f.nombre == m['formacion'], orElse: () => formacion);
       huecos.clear();
-      final ids = (m['alineacion'] as List).cast<int>();
-      for (final j in ids.map((id) => jugadorPorId[id]).whereType<Jugador>()) {
+      for (final j in _ids((m['alineacion'] as List).cast<int>())) {
         (huecos[j.posicion] ??= []).add(j);
       }
       _ajustarHuecos();
-      resultados = [
-        for (final r in m['resultados'] as List) ResultadoGuardado.fromJson(r as Map<String, dynamic>),
-      ];
-      album = {
-        for (final e in (m['album'] as Map? ?? const {}).entries)
-          e.key as String: {...(e.value as List).cast<int>()},
+      cerradas = {
+        for (final e in (m['cerradas'] as Map).entries)
+          int.parse(e.key as String): {
+            for (final l in (e.value as Map).entries) l.key as String: (l.value as List).cast<int>(),
+          },
       };
-      if (m['jugada'] == true) {
-        // La simulación es determinista: se recalcula igual para ver los puntos.
-        jugada = true;
-        ultima = simularJornada(semilla, jornada);
-        alineacionesRivales = {
-          for (final e in (m['rivales'] as Map? ?? const {}).entries)
-            e.key as String: [
-              for (final id in (e.value as List).cast<int>()) ?jugadorPorId[id],
-            ],
-        };
-        nuevosCromos = [...(m['nuevos'] as List? ?? const []).cast<int>()];
-        equiposCompletadosAhora = {...(m['completados'] as List? ?? const []).cast<int>()};
-        albumCompletadoAhora = m['albumCompletado'] == true;
-      }
+      album = {
+        for (final e in (m['album'] as Map).entries) e.key as String: {...(e.value as List).cast<int>()},
+      };
+      nuevosCromos = (m['nuevos'] as List).cast<int>();
+      equiposCompletadosAhora = {...(m['completados'] as List).cast<int>()};
+      albumCompletadoAhora = m['albumCompletado'] == true;
+      comprobarCierreAutomatico();
       notifyListeners();
     } catch (e) {
       debugPrint('No se pudo cargar la partida: $e');
@@ -285,14 +323,17 @@ class Partida extends ChangeNotifier {
     _prefs?.setString(
       _clave,
       jsonEncode({
+        'temporada': datosLiga.temporada,
         'semilla': semilla,
+        'inicio': inicio,
+        'directo': directo,
         'jornada': jornada,
-        'jugada': jugada,
         'formacion': formacion.nombre,
         'alineacion': [for (final j in miAlineacion) j.id],
-        'resultados': [for (final r in resultados) r.toJson()],
+        'cerradas': {
+          for (final e in cerradas.entries) '${e.key}': e.value,
+        },
         'album': {for (final e in album.entries) e.key: e.value.toList()},
-        'rivales': {for (final e in alineacionesRivales.entries) e.key: [for (final j in e.value) j.id]},
         'nuevos': nuevosCromos,
         'completados': equiposCompletadosAhora.toList(),
         'albumCompletado': albumCompletadoAhora,

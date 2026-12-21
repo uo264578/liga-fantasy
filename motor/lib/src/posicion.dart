@@ -9,7 +9,7 @@ enum Posicion {
   final String abreviatura;
   final String nombre;
 
-  /// API-Football usa "G", "D", "M", "F" en los partidos y
+  /// Las fuentes usan "G", "D", "M", "F" y también
   /// "Goalkeeper", "Defender", "Midfielder", "Attacker" en las plantillas.
   static Posicion? desdeApi(String? codigo) {
     switch (codigo?.trim().toUpperCase()) {

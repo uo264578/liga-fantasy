@@ -2,93 +2,200 @@ import 'package:material_ui/material_ui.dart';
 import 'package:motor/motor.dart';
 
 import '../datos/equipos.dart';
+import '../datos/laliga.dart';
 import '../estado/partida.dart';
 import '../main.dart';
 import 'comun.dart';
 
-class PantallaJornada extends StatelessWidget {
+class PantallaJornada extends StatefulWidget {
   const PantallaJornada(this.partida, {super.key, required this.irAAlineacion});
   final Partida partida;
   final VoidCallback irAAlineacion;
 
   @override
+  State<PantallaJornada> createState() => _PantallaJornadaState();
+}
+
+class _PantallaJornadaState extends State<PantallaJornada> {
+  String? progreso;
+
+  Future<void> _actualizar() async {
+    setState(() => progreso = 'Conectando…');
+    try {
+      await actualizarDatosLiga(progreso: (t) => mounted ? setState(() => progreso = t) : null);
+      widget.partida.datosActualizados();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Datos de LaLiga actualizados')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo actualizar: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => progreso = null);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final p = partida;
-    final mio = p.jugada ? p.resultadosDe(p.jornada).firstWhere((r) => r.local == Partida.yo || r.visitante == Partida.yo) : null;
-    return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-      Cabecera(p, mostrarPresupuesto: false),
-      _Marcador(p, mio),
-      const SizedBox(height: 12),
-      if (!p.jugada)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(
-              p.errores.isEmpty
-                  ? 'Tu 11 está listo. Cuando haya datos reales, los puntos llegarán solos al acabar los partidos. '
-                      'De momento puedes simular la jornada.'
-                  : 'Antes de jugar tienes que completar tu 11 en la pestaña Alineación.',
-              style: const TextStyle(color: Colors.white70),
-            ),
-            const SizedBox(height: 12),
-            if (p.errores.isEmpty)
-              FilledButton.icon(
-                onPressed: p.jugarJornada,
-                icon: const Icon(Icons.play_arrow),
-                label: const Text('Jugar jornada (simulación)'),
-              )
-            else
-              OutlinedButton(onPressed: irAAlineacion, child: const Text('Ir a la alineación')),
-          ]),
-        )
-      else ...[
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: FilledButton.icon(
-            onPressed: p.siguienteJornada,
-            icon: const Icon(Icons.skip_next),
-            label: Text('Siguiente jornada (${p.jornada + 1})'),
-          ),
+    final p = widget.partida;
+    if (p.finTemporada) {
+      return ListView(children: [
+        Cabecera(p, mostrarPresupuesto: false),
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: Text('¡Se acabó la temporada! Mira la clasificación final.'),
         ),
-        if (p.nuevosCromos.isNotEmpty) _NovedadesAlbum(p),
-        _Titulo('Tu 11'),
-        ..._puntosDe(context, p, Partida.yo),
-        _Titulo('El 11 de ${p.rival}'),
-        ..._puntosDe(context, p, p.rival),
-      ],
-      _Titulo(p.jugada ? 'Resto de enfrentamientos' : 'Enfrentamientos de la jornada'),
-      for (final e in p.jornadaActual.emparejamientos)
-        if (!e.incluye(Partida.yo)) _FilaEnfrentamiento(p, e),
-      if (p.ultima != null) ...[
-        _Titulo('LaLiga (resultados simulados)'),
-        for (final r in p.ultima!.partidos)
-          ListTile(
-            dense: true,
-            title: Row(children: [
-              Expanded(child: Text(equipoPorId[r.localId]!.nombre, textAlign: TextAlign.right)),
-              Container(
-                width: 64,
-                alignment: Alignment.center,
-                child: Text('${r.golesLocal} - ${r.golesVisitante}', style: titulo.copyWith(fontSize: 17)),
+      ]);
+    }
+    final mio = p.miResultado;
+    final partidos = datosLiga.jornadas[p.jornadaLaLiga - 1];
+    final terminados = partidos.where((x) => x.estado == EstadoPartidoReal.terminado).length;
+    return RefreshIndicator(
+      onRefresh: _actualizar,
+      child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        Cabecera(p, mostrarPresupuesto: false),
+        _Marcador(p, mio),
+        const SizedBox(height: 12),
+        if (!p.cerrada)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(
+                p.errores.isEmpty
+                    ? 'Tu 11 está listo. Al cerrarlo ya no se puede cambiar y se descubren los 11 de los demás.'
+                    : 'Antes de cerrar tienes que completar tu 11 en la pestaña Alineación.',
+                style: const TextStyle(color: Colors.white70),
               ),
-              Expanded(child: Text(equipoPorId[r.visitanteId]!.nombre)),
+              const SizedBox(height: 12),
+              if (p.errores.isEmpty)
+                FilledButton.icon(
+                  onPressed: p.cerrarJornada,
+                  icon: const Icon(Icons.lock),
+                  label: const Text('Cerrar mi 11'),
+                )
+              else
+                OutlinedButton(onPressed: widget.irAAlineacion, child: const Text('Ir a la alineación')),
+            ]),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (p.puedeAvanzar)
+                FilledButton.icon(
+                  onPressed: p.siguienteJornada,
+                  icon: const Icon(Icons.skip_next),
+                  label: Text('Siguiente jornada (${p.jornada + 1})'),
+                )
+              else
+                _Info(Icons.schedule,
+                    'Faltan partidos de LaLiga por jugarse ($terminados de ${partidos.length} terminados). '
+                    'Actualiza los datos cuando acaben.'),
             ]),
           ),
-      ],
-    ]);
+        if (p.pendientes > 0)
+          _Info(Icons.event_busy,
+              '${p.pendientes} enfrentamiento(s) de jornadas anteriores siguen pendientes por partidos aplazados.'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: OutlinedButton.icon(
+            onPressed: progreso == null ? _actualizar : null,
+            icon: progreso == null
+                ? const Icon(Icons.sync)
+                : const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+            label: Text(progreso ?? 'Actualizar datos de LaLiga'),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: Text('Datos: ESPN · actualizados ${fechaCorta(datosLiga.generado)}',
+              textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Colors.white38)),
+        ),
+        if (p.cerrada) ...[
+          if (p.nuevosCromos.isNotEmpty) _NovedadesAlbum(p),
+          _Titulo('Tu 11'),
+          ..._puntosDe(context, p, Partida.yo),
+          _Titulo('El 11 de ${p.rival}'),
+          ..._puntosDe(context, p, p.rival),
+        ],
+        _Titulo(p.cerrada ? 'Resto de enfrentamientos' : 'Enfrentamientos de la jornada'),
+        for (final e in p.jornadaActual.emparejamientos)
+          if (!e.incluye(Partida.yo)) _FilaEnfrentamiento(p, e),
+        _Titulo('Partidos de LaLiga · jornada ${p.jornadaLaLiga}'),
+        for (final r in partidos) _FilaPartido(r),
+      ]),
+    );
   }
 
   List<Widget> _puntosDe(BuildContext context, Partida p, String participante) {
-    final jugadores = [...p.alineacionDe(participante)]
-      ..sort((a, b) => (p.puntosDe(b) ?? 0).compareTo(p.puntosDe(a) ?? 0));
+    final jugadores = p.alineacionDe(participante);
+    if (jugadores.isEmpty) {
+      return [const Padding(padding: EdgeInsets.all(16), child: Text('No hizo alineación: 0 puntos.'))];
+    }
+    final ordenados = [...jugadores]
+      ..sort((a, b) => (p.puntosJugador(b) ?? -99).compareTo(p.puntosJugador(a) ?? -99));
     return [
-      for (final j in jugadores)
+      for (final j in ordenados)
         FilaJugador(
           j,
-          onTap: () => verCarta(context, j, desglose: p.ultima?.puntos[j.id], jugo: p.ultima?.puntos[j.id] != null),
-          derecha: _Puntos(p.puntosDe(j) ?? 0),
+          onTap: () {
+            final d = p.desgloseJugador(j);
+            verCarta(context, j, desglose: d, jugo: d != null, pendiente: p.puntosJugador(j) == null);
+          },
+          derecha: _Puntos(p.puntosJugador(j)),
         ),
     ];
+  }
+}
+
+class _Info extends StatelessWidget {
+  const _Info(this.icono, this.texto);
+  final IconData icono;
+  final String texto;
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(10)),
+        child: Row(children: [
+          Icon(icono, color: Colors.white70, size: 20),
+          const SizedBox(width: 8),
+          Expanded(child: Text(texto, style: const TextStyle(color: Colors.white70))),
+        ]),
+      );
+}
+
+class _FilaPartido extends StatelessWidget {
+  const _FilaPartido(this.partido);
+  final PartidoLiga partido;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = partido;
+    final centro = switch (r.estado) {
+      EstadoPartidoReal.terminado || EstadoPartidoReal.enJuego => '${r.golesLocal} - ${r.golesVisitante}',
+      EstadoPartidoReal.aplazado => 'Aplazado',
+      EstadoPartidoReal.porJugar => fechaCorta(r.fecha),
+    };
+    return ListTile(
+      dense: true,
+      title: Row(children: [
+        Expanded(child: Text(equipoPorId[r.localId]?.nombre ?? '?', textAlign: TextAlign.right)),
+        Container(
+          width: 96,
+          alignment: Alignment.center,
+          child: Text(centro,
+              textAlign: TextAlign.center,
+              style: r.estado == EstadoPartidoReal.terminado
+                  ? titulo.copyWith(fontSize: 17)
+                  : TextStyle(
+                      fontSize: 12,
+                      color: r.estado == EstadoPartidoReal.enJuego ? colorVerde : Colors.white60)),
+        ),
+        Expanded(child: Text(equipoPorId[r.visitanteId]?.nombre ?? '?')),
+      ]),
+    );
   }
 }
 
@@ -103,25 +210,31 @@ class _Titulo extends StatelessWidget {
 }
 
 class _Puntos extends StatelessWidget {
-  const _Puntos(this.puntos);
-  final int puntos;
+  const _Puntos(this.valor);
+  final int? valor;
   @override
   Widget build(BuildContext context) => Container(
         width: 44,
         padding: const EdgeInsets.symmetric(vertical: 4),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: puntos > 0 ? colorVerde : puntos < 0 ? colorRojo : Colors.white24,
+          color: valor == null
+              ? Colors.white10
+              : valor! > 0
+                  ? colorVerde
+                  : valor! < 0
+                      ? colorRojo
+                      : Colors.white24,
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Text('$puntos', style: titulo.copyWith(fontSize: 18)),
+        child: Text(valor == null ? '–' : '$valor', style: titulo.copyWith(fontSize: 18)),
       );
 }
 
 class _Marcador extends StatelessWidget {
   const _Marcador(this.partida, this.resultado);
   final Partida partida;
-  final ResultadoGuardado? resultado;
+  final ResultadoEnfrentamiento? resultado;
 
   @override
   Widget build(BuildContext context) {
@@ -131,18 +244,23 @@ class _Marcador extends StatelessWidget {
     String? veredicto;
     Color color = colorPanel;
     if (r != null) {
-      final mios = r.local == Partida.yo ? r.puntosLocal : r.puntosVisitante;
-      final suyos = r.local == Partida.yo ? r.puntosVisitante : r.puntosLocal;
+      final mios = e.local == Partida.yo ? r.puntosLocal : r.puntosVisitante;
+      final suyos = e.local == Partida.yo ? r.puntosVisitante : r.puntosLocal;
       final cfg = Partida.config;
-      final (texto, pts, c) = mios > suyos
-          ? ('¡Victoria!', cfg.puntosVictoria, colorVerde)
-          : mios == suyos
-              ? ('Empate', cfg.puntosEmpate, colorOro)
-              : ('Derrota', cfg.puntosDerrota, colorRojo);
-      veredicto = '$texto  +$pts puntos · +${pts * cfg.millonesPorPuntoLiga} M';
-      color = c;
+      if (r.pendiente) {
+        veredicto = 'En juego: faltan partidos por terminar';
+        color = Colors.white54;
+      } else {
+        final (texto, pts, c) = mios > suyos
+            ? ('¡Victoria!', cfg.puntosVictoria, colorVerde)
+            : mios == suyos
+                ? ('Empate', cfg.puntosEmpate, colorOro)
+                : ('Derrota', cfg.puntosDerrota, colorRojo);
+        veredicto = '$texto  +$pts puntos · +${pts * cfg.millonesPorPuntoLiga} M';
+        color = c;
+      }
     }
-    Widget lado(String nombre, int? puntos) => Expanded(
+    Widget lado(String nombre) => Expanded(
           child: Column(children: [
             CircleAvatar(
               radius: 28,
@@ -165,10 +283,10 @@ class _Marcador extends StatelessWidget {
       ),
       child: Column(children: [
         Row(children: [
-          lado(e.local, r?.puntosLocal),
+          lado(e.local),
           Text(r == null ? 'VS' : '${r.puntosLocal} - ${r.puntosVisitante}',
               style: titulo.copyWith(fontSize: r == null ? 34 : 40, color: r == null ? Colors.white54 : Colors.white)),
-          lado(e.visitante, r?.puntosVisitante),
+          lado(e.visitante),
         ]),
         if (veredicto != null) ...[
           const SizedBox(height: 10),
@@ -186,7 +304,10 @@ class _FilaEnfrentamiento extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final r = partida.resultadosDe(partida.jornada).where((x) => x.local == e.local && x.visitante == e.visitante).firstOrNull;
+    final r = partida
+        .resultadosDe(partida.jornada)
+        .where((x) => x.emparejamiento.local == e.local && x.emparejamiento.visitante == e.visitante)
+        .firstOrNull;
     return ListTile(
       dense: true,
       title: Row(children: [

@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:motor/motor.dart';
 import 'package:test/test.dart';
 
@@ -190,21 +187,6 @@ void main() {
       expect(presupuestoDe(p), 220);
       expect(presupuestoDe(p, const ConfigLiga(millonesPorPuntoLiga: 1)), 204);
     });
-  });
-
-  test('lee el ejemplo con formato de API-Football', () {
-    final datos = jsonDecode(File('ejemplos/jornada_ejemplo.json').readAsStringSync());
-    final entrada = (datos['partidos'] as List).first;
-    final partido = PartidoApi.desdeJson(entrada['fixture']);
-    expect(partido.estado, EstadoPartidoReal.terminado);
-    final actuaciones = actuacionesDesdeApi(partido, entrada['players'], entrada['events']);
-    final medio = actuaciones.firstWhere((a) => a.nombre == 'Medio Creativo');
-    expect(medio.posicion, Posicion.medio);
-    expect(medio.estadisticas.goles, 1);
-    expect(medio.estadisticas.golesEncajadosEquipo, 1);
-    expect(const ReglasPuntuacion().calcular(medio.posicion!, medio.estadisticas).total, 13);
-    final aplazado = PartidoApi.desdeJson((datos['partidos'] as List)[1]['fixture']);
-    expect(aplazado.estado, EstadoPartidoReal.aplazado);
   });
 
   group('Álbum', () {

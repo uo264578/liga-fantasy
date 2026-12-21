@@ -1,8 +1,10 @@
 # App Liga Fantasy (Flutter)
 
-Primera versión jugable **sin servidor**: una liga de prueba contigo y 9 amigos
-simulados. Las jornadas de LaLiga son **simuladas** hasta que se conecten los
-datos reales; los puntos se calculan con las reglas del motor (`../motor`).
+Versión jugable **sin servidor**: una liga contigo y 9 amigos de prueba (eligen
+su 11 al azar). Los jugadores, partidos y estadísticas son **reales** (LaLiga de
+la temporada actual, desde ESPN) y los puntos se calculan con las reglas del
+motor (`../motor`). Al empezar eliges jugar **en directo** o **repetir la
+temporada** desde la jornada 1.
 
 ## Ejecutar
 
@@ -21,11 +23,12 @@ flutter run
 
 - **Alineación**: eliges formación y tocas cada hueco para elegir jugador sin
   pasarte del presupuesto. "Rellenar" completa los huecos vacíos.
-- **Jornada**: tu rival, el resultado y los puntos de cada jugador (toca uno
-  para ver su carta y el desglose).
+- **Jornada**: tu rival, el resultado, los puntos de cada jugador (toca uno
+  para ver su carta y el desglose) y los partidos reales de la jornada.
 - **Álbum**: los cromos de cada equipo; se desbloquean al alinear a los
   jugadores. 15 de un equipo: +10 M; todos los equipos: +50 M.
 - **Clasificación**: puntos, desempate y presupuesto de cada uno.
 
-Los jugadores de `lib/datos/jugadores.dart` son de prueba (LaLiga 2025-26, puede
-que no estén al día) y los precios son inventados.
+Los datos vienen en `assets/laliga.json` y se pueden actualizar desde la propia
+app (pestaña Jornada → "Actualizar datos de LaLiga") o con
+`dart run bin/actualizar_laliga.dart` desde `motor/`.

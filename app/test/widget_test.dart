@@ -1,20 +1,28 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liga_fantasy/datos/jugadores.dart';
+import 'package:liga_fantasy/datos/laliga.dart';
 import 'package:liga_fantasy/estado/bots.dart';
 import 'package:liga_fantasy/estado/partida.dart';
-import 'package:liga_fantasy/estado/simulador.dart';
 import 'package:liga_fantasy/main.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:motor/motor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('el catálogo tiene ids únicos y jugadores de todas las posiciones', () {
-    expect(catalogo.map((j) => j.id).toSet(), hasLength(catalogo.length));
+  setUpAll(() {
+    usarDatos(DatosLiga.fromJson(jsonDecode(File('assets/laliga.json').readAsStringSync()) as Map<String, dynamic>));
+  });
+
+  test('los datos reales tienen 20 equipos, 38 jornadas y jugadores de todas las posiciones', () {
+    expect(datosLiga.equipos, hasLength(20));
+    expect(datosLiga.jornadas, hasLength(38));
+    expect(datosLiga.jornadaTerminada(1), isTrue);
     for (final p in Posicion.values) {
-      expect(catalogo.where((j) => j.posicion == p).length, greaterThan(15));
+      expect(catalogo.where((j) => j.posicion == p).length, greaterThan(40));
     }
   });
 
@@ -27,29 +35,43 @@ void main() {
     }
   });
 
-  test('la simulación es siempre igual para la misma jornada', () {
-    final a = simularJornada(42, 3), b = simularJornada(42, 3);
-    expect(a.partidos.length, 10);
-    expect({for (final e in a.puntos.entries) e.key: e.value.total},
-        {for (final e in b.puntos.entries) e.key: e.value.total});
-  });
-
-  test('jugar varias jornadas actualiza clasificación y presupuesto', () {
-    final p = Partida();
+  test('repetición: jugar 9 jornadas reales actualiza clasificación y presupuesto', () {
+    final p = Partida()..empezar(enDirecto: false);
     for (var n = 1; n <= 9; n++) {
       p.autocompletar();
       expect(p.errores, isEmpty);
-      p.jugarJornada();
-      expect(p.jugada, isTrue);
+      p.cerrarJornada();
+      expect(p.cerrada, isTrue);
+      expect(p.miResultado!.pendiente, isFalse);
+      expect(p.puedeAvanzar, isTrue);
       p.siguienteJornada();
     }
     final tabla = p.tabla;
     expect(tabla.every((f) => f.jugados == 9), isTrue);
+    expect(tabla.map((f) => f.puntosFantasyAFavor).reduce(max), greaterThan(0));
     final yo = tabla.firstWhere((f) => f.participante == Partida.yo);
-    expect(p.presupuesto(Partida.yo), 200 + yo.puntos * 5);
+    expect(p.presupuesto(Partida.yo), 200 + yo.puntos * 5 + p.estadoAlbum(Partida.yo).millonesExtra);
   });
 
-  testWidgets('la app arranca y se puede jugar una jornada', (tester) async {
+  test('cerrar la jornada desbloquea los 11 cromos', () {
+    final p = Partida()..empezar(enDirecto: false);
+    p.autocompletar();
+    final ids = p.miAlineacion.map((j) => j.id).toSet();
+    p.cerrarJornada();
+    expect(p.album[Partida.yo], ids);
+    expect(p.nuevosCromos.toSet(), ids);
+    expect(p.album.length, Partida.amigos.length);
+  });
+
+  test('en directo no se puede avanzar hasta que termina la jornada real', () {
+    final p = Partida()..empezar(enDirecto: true);
+    expect(p.jornadaLaLiga, greaterThanOrEqualTo(datosLiga.jornadaEnCurso));
+    p.autocompletar();
+    p.cerrarJornada();
+    expect(p.puedeAvanzar, datosLiga.jornadaTerminada(p.jornadaLaLiga));
+  });
+
+  testWidgets('la app arranca, se elige modo y se cierra una jornada', (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.75;
@@ -58,14 +80,16 @@ void main() {
     final partida = Partida();
     await partida.cargar();
     await tester.pumpWidget(LigaFantasyApp(partida));
-    expect(find.text('Jornada 1'), findsOneWidget);
-    expect(find.text('Rellenar'), findsOneWidget);
+    expect(find.text('Repetir la temporada'), findsOneWidget);
+    await tester.tap(find.text('Repetir la temporada'));
+    await tester.pumpAndSettle();
 
+    expect(find.text('Jornada 1'), findsOneWidget);
     await tester.tap(find.text('Rellenar'));
     await tester.pumpAndSettle();
     expect(partida.miAlineacion, hasLength(11));
 
-    await tester.tap(find.text('Jugar jornada'));
+    await tester.tap(find.text('Cerrar 11'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Siguiente jornada'), findsOneWidget);
 
@@ -76,22 +100,5 @@ void main() {
     await tester.tap(find.text('Clasificación'));
     await tester.pumpAndSettle();
     expect(find.text('Jugador'), findsOneWidget);
-  });
-
-  test('jugar una jornada desbloquea los 11 cromos y el álbum suma presupuesto', () {
-    final p = Partida();
-    p.autocompletar();
-    final ids = p.miAlineacion.map((j) => j.id).toSet();
-    p.jugarJornada();
-    expect(p.album[Partida.yo], ids);
-    expect(p.nuevosCromos.toSet(), ids);
-    expect(p.album.length, Partida.amigos.length);
-
-    // Simula tener completo un equipo entero.
-    p.album[Partida.yo]!.addAll(Partida.jugadoresPorEquipo[1]!);
-    final fila = p.tabla.firstWhere((f) => f.participante == Partida.yo);
-    final extra = p.estadoAlbum(Partida.yo).millonesExtra;
-    expect(extra, greaterThanOrEqualTo(10));
-    expect(p.presupuesto(Partida.yo), 200 + fila.puntos * 5 + extra);
   });
 }

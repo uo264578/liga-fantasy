@@ -1,0 +1,215 @@
+import 'estadisticas.dart';
+import 'jugador.dart';
+import 'liga.dart';
+import 'posicion.dart';
+import 'puntuacion.dart';
+
+/// Un club de la temporada (sin escudo: el juego dibuja uno con sus colores).
+class EquipoLiga {
+  const EquipoLiga({required this.id, required this.nombre, required this.siglas, this.color, this.color2});
+
+  final int id;
+  final String nombre;
+  final String siglas;
+
+  /// Colores en hexadecimal ("ffffff"), si la fuente los da.
+  final String? color;
+  final String? color2;
+
+  Map<String, dynamic> toJson() => {'id': id, 'n': nombre, 's': siglas, 'c': color, 'c2': color2};
+
+  factory EquipoLiga.fromJson(Map<String, dynamic> m) => EquipoLiga(
+        id: m['id'] as int,
+        nombre: m['n'] as String,
+        siglas: m['s'] as String,
+        color: m['c'] as String?,
+        color2: m['c2'] as String?,
+      );
+}
+
+/// Un partido real de LaLiga.
+class PartidoLiga {
+  const PartidoLiga({
+    required this.id,
+    required this.fecha,
+    required this.localId,
+    required this.visitanteId,
+    required this.estado,
+    this.golesLocal,
+    this.golesVisitante,
+  });
+
+  final int id;
+  final DateTime fecha;
+  final int localId;
+  final int visitanteId;
+  final EstadoPartidoReal estado;
+  final int? golesLocal;
+  final int? golesVisitante;
+
+  int golesEncajadosPor(int equipoId) => (equipoId == localId ? golesVisitante : golesLocal) ?? 0;
+  bool juega(int equipoId) => equipoId == localId || equipoId == visitanteId;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'f': fecha.toUtc().toIso8601String(),
+        'l': localId,
+        'v': visitanteId,
+        'e': estado.name,
+        'gl': golesLocal,
+        'gv': golesVisitante,
+      };
+
+  factory PartidoLiga.fromJson(Map<String, dynamic> m) => PartidoLiga(
+        id: m['id'] as int,
+        fecha: DateTime.parse(m['f'] as String),
+        localId: m['l'] as int,
+        visitanteId: m['v'] as int,
+        estado: EstadoPartidoReal.values.byName(m['e'] as String),
+        golesLocal: m['gl'] as int?,
+        golesVisitante: m['gv'] as int?,
+      );
+}
+
+List<int> estadisticasALista(EstadisticasPartido e) => [
+      e.jugadorId,
+      e.minutos,
+      e.goles,
+      e.asistencias,
+      e.golesEncajadosEquipo,
+      e.paradas,
+      e.penaltisParados,
+      e.penaltisFallados,
+      e.penaltisCometidos,
+      e.golesEnPropia,
+      e.amarillas,
+      e.rojas,
+      e.nota == null ? -1 : (e.nota! * 10).round(),
+    ];
+
+EstadisticasPartido estadisticasDeLista(List<dynamic> l) => EstadisticasPartido(
+      jugadorId: l[0] as int,
+      minutos: l[1] as int,
+      goles: l[2] as int,
+      asistencias: l[3] as int,
+      golesEncajadosEquipo: l[4] as int,
+      paradas: l[5] as int,
+      penaltisParados: l[6] as int,
+      penaltisFallados: l[7] as int,
+      penaltisCometidos: l[8] as int,
+      golesEnPropia: l[9] as int,
+      amarillas: l[10] as int,
+      rojas: l[11] as int,
+      nota: (l[12] as int) < 0 ? null : (l[12] as int) / 10,
+    );
+
+/// Todos los datos reales de la temporada que necesita el juego.
+class DatosLiga {
+  DatosLiga({
+    required this.temporada,
+    required this.generado,
+    required this.equipos,
+    required this.jugadores,
+    required this.jornadas,
+    required this.estadisticas,
+  }) : jugadorPorId = {for (final j in jugadores) j.id: j};
+
+  final String temporada;
+  final DateTime generado;
+  final List<EquipoLiga> equipos;
+  final List<Jugador> jugadores;
+
+  /// jornadas[0] es la jornada 1.
+  final List<List<PartidoLiga>> jornadas;
+
+  /// Estadísticas de cada partido terminado (por id de partido).
+  final Map<int, List<EstadisticasPartido>> estadisticas;
+  final Map<int, Jugador> jugadorPorId;
+
+  bool jornadaTerminada(int n) => jornadas[n - 1].every(
+      (p) => p.estado == EstadoPartidoReal.terminado || p.estado == EstadoPartidoReal.aplazado);
+
+  /// Primera jornada que todavía no ha terminado (o la última si acabó todo).
+  int get jornadaEnCurso {
+    for (var n = 1; n <= jornadas.length; n++) {
+      if (!jornadaTerminada(n)) return n;
+    }
+    return jornadas.length;
+  }
+
+  DateTime inicioJornada(int n) =>
+      jornadas[n - 1].map((p) => p.fecha).reduce((a, b) => a.isBefore(b) ? a : b);
+
+  /// Puntos de todos los jugadores en la jornada [n].
+  PuntosJornada puntosDeJornada(int n, [ReglasPuntuacion reglas = const ReglasPuntuacion()]) {
+    final estado = <int, EstadoPartidoReal>{};
+    final puntos = <int, DesglosePuntos>{};
+    for (final p in jornadas[n - 1]) {
+      // Si un partido aplazado ya se jugó, sus estadísticas están y cuenta.
+      final e = estadisticas.containsKey(p.id) ? EstadoPartidoReal.terminado : p.estado;
+      estado[p.localId] = e;
+      estado[p.visitanteId] = e;
+      for (final s in estadisticas[p.id] ?? const <EstadisticasPartido>[]) {
+        final j = jugadorPorId[s.jugadorId];
+        if (j != null) puntos[s.jugadorId] = reglas.calcular(j.posicion, s);
+      }
+    }
+    return PuntosJornada(estadoPorEquipo: estado, puntosPorJugador: puntos);
+  }
+
+  /// Estadísticas de un jugador en la jornada [n] (null si no jugó o falta).
+  EstadisticasPartido? estadisticasDe(int jugadorId, int n) {
+    for (final p in jornadas[n - 1]) {
+      for (final s in estadisticas[p.id] ?? const <EstadisticasPartido>[]) {
+        if (s.jugadorId == jugadorId) return s;
+      }
+    }
+    return null;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'temporada': temporada,
+        'generado': generado.toUtc().toIso8601String(),
+        'equipos': [for (final e in equipos) e.toJson()],
+        'jugadores': [
+          for (final j in jugadores)
+            {'id': j.id, 'n': j.nombre, 'e': j.equipoId, 'p': j.posicion.abreviatura, 'd': j.dorsal, 'pr': j.precio},
+        ],
+        'jornadas': [
+          for (final j in jornadas) [for (final p in j) p.toJson()],
+        ],
+        'estadisticas': {
+          for (final e in estadisticas.entries) '${e.key}': [for (final s in e.value) estadisticasALista(s)],
+        },
+      };
+
+  factory DatosLiga.fromJson(Map<String, dynamic> m) {
+    final equipos = [for (final e in m['equipos'] as List) EquipoLiga.fromJson(e as Map<String, dynamic>)];
+    final nombres = {for (final e in equipos) e.id: e.nombre};
+    return DatosLiga(
+      temporada: m['temporada'] as String,
+      generado: DateTime.parse(m['generado'] as String),
+      equipos: equipos,
+      jugadores: [
+        for (final j in m['jugadores'] as List)
+          Jugador(
+            id: j['id'] as int,
+            nombre: j['n'] as String,
+            equipoId: j['e'] as int,
+            equipo: nombres[j['e']] ?? '',
+            posicion: Posicion.values.firstWhere((p) => p.abreviatura == j['p']),
+            precio: j['pr'] as int,
+            dorsal: j['d'] as int?,
+          ),
+      ],
+      jornadas: [
+        for (final j in m['jornadas'] as List)
+          [for (final p in j as List) PartidoLiga.fromJson(p as Map<String, dynamic>)],
+      ],
+      estadisticas: {
+        for (final e in (m['estadisticas'] as Map).entries)
+          int.parse(e.key as String): [for (final s in e.value as List) estadisticasDeLista(s as List)],
+      },
+    );
+  }
+}

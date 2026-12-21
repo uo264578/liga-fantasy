@@ -13,10 +13,10 @@ Gana quien sume más puntos según cómo jugaron esos futbolistas de verdad.
 |---|---|
 | Reglamento | ✅ versión 0.2 (con álbum de cromos) |
 | Motor de reglas (`motor/`, Dart) | ✅ puntos, alineaciones, calendario, clasificación, presupuesto |
-| Prueba de datos con API-Football | ✅ con datos de ejemplo · ⏳ falta probar con una clave real |
-| Precios de los jugadores | ⏳ |
+| Datos reales de LaLiga (ESPN, gratis) | ✅ plantillas, calendario, resultados y estadísticas de la temporada actual |
+| Precios de los jugadores | ✅ según los puntos de la temporada (fijos) |
 | Servidor (cuentas, ligas, cálculo automático cada jornada) | ⏳ |
-| App en Flutter (`app/`) | ✅ primera versión jugable con jornadas simuladas · ⏳ datos reales y amigos de verdad |
+| App en Flutter (`app/`) | ✅ jugable con datos reales (en directo o repitiendo la temporada) · ⏳ amigos de verdad |
 
 ## La app (`app/`)
 
@@ -38,8 +38,9 @@ jornada cuando acaban los partidos).
 | `lib/src/calendario.dart` | Sorteo de rivales por vueltas, secreto jornada a jornada |
 | `lib/src/liga.dart` | Enfrentamientos, aplazados, clasificación y presupuesto |
 | `lib/src/album.dart` | Álbum: equipos completos y presupuesto extra |
-| `lib/src/api_football.dart` | Convierte las respuestas de API-Football |
-| `bin/prueba_jornada.dart` | Prueba de datos: puntos de una jornada real |
+| `lib/src/espn.dart` | Descarga de ESPN: equipos, plantillas, jornadas, estadísticas, nota y precios |
+| `lib/src/datos_liga.dart` | Datos de la temporada y puntos de cada jornada |
+| `bin/actualizar_laliga.dart` | Actualiza `app/assets/laliga.json` con lo último de ESPN |
 
 ### Cómo probarlo
 
@@ -52,12 +53,12 @@ dart test
 dart run bin/prueba_jornada.dart --ejemplo
 ```
 
-Con una jornada real (necesitas una clave gratuita de
-[API-Football](https://www.api-football.com/), unas 21 peticiones por jornada):
+Para poner al día los datos que lleva la app (solo descarga lo nuevo):
 
 ```bash
-APISPORTS_KEY=tu_clave dart run bin/prueba_jornada.dart --temporada 2024 --jornada 10
+dart run bin/actualizar_laliga.dart
 ```
 
-El plan gratuito de API-Football puede no incluir la temporada actual; para la
-prueba vale una pasada.
+La app también puede actualizarse sola desde la pestaña Jornada ("Actualizar
+datos de LaLiga"). Los datos vienen de la API pública de ESPN: es gratis y sin
+clave, pero no es oficial, así que podría cambiar sin avisar.

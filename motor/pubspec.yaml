@@ -1,5 +1,5 @@
 name: motor
-description: Reglas de Liga Fantasy (puntos, alineaciones, calendario y clasificación) y prueba de datos con API-Football.
+description: Reglas de Liga Fantasy (puntos, alineaciones, calendario y clasificación) y datos reales de LaLiga desde ESPN.
 publish_to: none
 version: 0.1.0
 

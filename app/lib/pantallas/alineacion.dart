@@ -31,15 +31,17 @@ class PantallaAlineacion extends StatelessWidget {
                 child: ChoiceChip(
                   label: Text(f.nombre, style: titulo.copyWith(fontSize: 16)),
                   selected: p.formacion.nombre == f.nombre,
-                  onSelected: p.jugada ? null : (_) => p.cambiarFormacion(f),
+                  onSelected: p.cerrada ? null : (_) => p.cambiarFormacion(f),
                 ),
               ),
           ],
         ),
       ),
       Expanded(child: _Campo(p)),
-      if (p.jugada)
-        _Aviso('Jornada ya jugada. Mira el resultado en "Jornada".', Icons.lock, colorOro)
+      if (p.cerrada)
+        _Aviso('Alineación cerrada. Mira los puntos en "Jornada".', Icons.lock, colorOro)
+      else if (p.finTemporada)
+        _Aviso('La temporada ha terminado.', Icons.flag, colorOro)
       else if (errores.isNotEmpty && p.miAlineacion.length == 11)
         _Aviso(errores.join('\n'), Icons.error_outline, colorRojo),
       Padding(
@@ -47,13 +49,13 @@ class PantallaAlineacion extends StatelessWidget {
         child: Row(children: [
           IconButton.filledTonal(
             tooltip: 'Vaciar',
-            onPressed: p.jugada || p.miAlineacion.isEmpty ? null : p.vaciar,
+            onPressed: p.cerrada || p.miAlineacion.isEmpty ? null : p.vaciar,
             icon: const Icon(Icons.delete_outline),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: p.jugada || p.miAlineacion.length == 11 ? null : p.autocompletar,
+              onPressed: p.cerrada || p.miAlineacion.length == 11 ? null : p.autocompletar,
               icon: const Icon(Icons.auto_awesome),
               label: Text('Rellenar', style: titulo.copyWith(fontSize: 18)),
               style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
@@ -62,15 +64,15 @@ class PantallaAlineacion extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: FilledButton(
-              onPressed: p.jugada
+              onPressed: p.cerrada
                   ? irAJornada
                   : errores.isEmpty
                       ? () {
-                          p.jugarJornada();
+                          p.cerrarJornada();
                           irAJornada();
                         }
                       : null,
-              child: Text(p.jugada ? 'Ver jornada' : 'Jugar jornada'),
+              child: Text(p.cerrada ? 'Ver jornada' : 'Cerrar 11'),
             ),
           ),
         ]),
@@ -179,7 +181,7 @@ class _Hueco extends StatelessWidget {
     return GestureDetector(
       onTap: () => j == null ? elegirJugador(context, partida, posicion, indice) : _opciones(context, j),
       child: j != null
-          ? MiniCarta(j, ancho: ancho, puntos: partida.jugada ? partida.puntosDe(j) : null)
+          ? MiniCarta(j, ancho: ancho, puntos: partida.puntosJugador(j))
           : Container(
               width: ancho,
               height: ancho * 1.38,
@@ -197,8 +199,9 @@ class _Hueco extends StatelessWidget {
   }
 
   void _opciones(BuildContext context, Jugador j) {
-    if (partida.jugada) {
-      verCarta(context, j, desglose: partida.ultima?.puntos[j.id], jugo: partida.ultima?.puntos[j.id] != null);
+    if (partida.cerrada) {
+      final d = partida.desgloseJugador(j);
+      verCarta(context, j, desglose: d, jugo: d != null, pendiente: partida.puntosJugador(j) == null);
       return;
     }
     showModalBottomSheet(
