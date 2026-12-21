@@ -16,7 +16,14 @@ Gana quien sume más puntos según cómo jugaron esos futbolistas de verdad.
 | Prueba de datos con API-Football | ✅ con datos de ejemplo · ⏳ falta probar con una clave real |
 | Precios de los jugadores | ⏳ |
 | Servidor (cuentas, ligas, cálculo automático cada jornada) | ⏳ |
-| App en Flutter | ⏳ |
+| App en Flutter (`app/`) | ✅ primera versión jugable con jornadas simuladas · ⏳ datos reales y amigos de verdad |
+
+## La app (`app/`)
+
+Ábrela en VS Code con la extensión de Flutter y pulsa **F5** (ver
+[app/README.md](app/README.md)). Cada vez que se sube un cambio, GitHub Actions
+pasa las pruebas y genera un **APK para Android**: pestaña *Actions* → último
+"Pruebas y APK" → *Artifacts* → `liga-fantasy-apk`.
 
 ## El motor (`motor/`)
 
