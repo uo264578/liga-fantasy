@@ -281,27 +281,57 @@ List<EstadisticasPartido> estadisticasDeResumen(
 // ---------------------------------------------------------------------------
 // Precios
 
-/// Precio (en millones) según los puntos conseguidos esta temporada:
-/// el mejor vale [maximo] y el que no ha jugado, [minimo].
+/// Fuerza de cada equipo entre 0 (el peor) y 1 (el mejor), según sus puntos
+/// por partido en la Liga (3 por victoria, 1 por empate).
+Map<int, double> fuerzaEquipos(Iterable<PartidoLiga> partidos) {
+  final puntos = <int, int>{}, jugados = <int, int>{};
+  for (final p in partidos) {
+    final l = p.golesLocal, v = p.golesVisitante;
+    if (p.estado != EstadoPartidoReal.terminado || l == null || v == null) continue;
+    for (final (id, a, b) in [(p.localId, l, v), (p.visitanteId, v, l)]) {
+      jugados[id] = (jugados[id] ?? 0) + 1;
+      puntos[id] = (puntos[id] ?? 0) + (a > b ? 3 : a == b ? 1 : 0);
+    }
+  }
+  final media = {for (final e in jugados.entries) e.key: puntos[e.key]! / e.value};
+  if (media.isEmpty) return {};
+  final peor = media.values.reduce(min), mejor = media.values.reduce(max);
+  return {
+    for (final e in media.entries) e.key: mejor == peor ? 0.5 : (e.value - peor) / (mejor - peor),
+  };
+}
+
+/// Precio (en millones) según los puntos de la temporada y lo bueno que es
+/// su equipo: valor = puntos × (0,3 + 1,4 × fuerza del equipo). Así, con los
+/// mismos puntos, uno del líder vale unas 5-6 veces más que uno del último.
+/// El de más valor cuesta [maximo] y el que no ha jugado, [minimo]; la curva
+/// ([exponente] > 1) deja pocos jugadores caros y muchos baratos.
 Map<int, int> calcularPrecios(
   List<Jugador> jugadores,
   Map<int, List<EstadisticasPartido>> estadisticas, {
+  Map<int, double> fuerza = const {},
   ReglasPuntuacion reglas = const ReglasPuntuacion(),
   int minimo = 3,
   int maximo = 100,
+  double base = 0.3,
+  double rango = 1.4,
+  double exponente = 1.15,
 }) {
-  final posicion = {for (final j in jugadores) j.id: j.posicion};
+  final porId = {for (final j in jugadores) j.id: j};
   final total = <int, int>{};
   for (final partido in estadisticas.values) {
     for (final s in partido) {
-      final p = posicion[s.jugadorId];
-      if (p != null) total[s.jugadorId] = (total[s.jugadorId] ?? 0) + reglas.calcular(p, s).total;
+      final j = porId[s.jugadorId];
+      if (j != null) total[j.id] = (total[j.id] ?? 0) + reglas.calcular(j.posicion, s).total;
     }
   }
-  final mejor = total.values.fold(1, max);
+  final valor = {
+    for (final j in jugadores) j.id: max(0, total[j.id] ?? 0) * (base + rango * (fuerza[j.equipoId] ?? 0.5)),
+  };
+  final mejor = valor.values.fold(0.0, max);
   return {
     for (final j in jugadores)
-      j.id: (minimo + (maximo - minimo) * pow(max(0, total[j.id] ?? 0) / mejor, 1.5)).round(),
+      j.id: mejor == 0 ? minimo : (minimo + (maximo - minimo) * pow(valor[j.id]! / mejor, exponente)).round(),
   };
 }
 
@@ -310,10 +340,12 @@ Map<int, int> calcularPrecios(
 
 /// Descarga (o pone al día) los datos de la temporada actual.
 /// Con [anterior], solo descarga los partidos terminados nuevos y mantiene
-/// los precios que ya había (los precios son fijos).
+/// los precios que ya había (los precios son fijos), salvo con
+/// [recalcularPrecios].
 Future<DatosLiga> actualizarDesdeEspn(
   Descargar descargar, {
   DatosLiga? anterior,
+  bool recalcularPrecios = false,
   void Function(String)? progreso,
 }) async {
   Future<Map<String, dynamic>> pedir(String ruta, [Map<String, String>? q]) async {
@@ -361,8 +393,11 @@ Future<DatosLiga> actualizarDesdeEspn(
     estadisticas[p.id] = estadisticasDeResumen(await pedir('/summary', {'event': '${p.id}'}), p, posiciones);
   }
 
-  final calculados = calcularPrecios(jugadores, estadisticas);
-  final previos = {for (final j in anterior?.jugadores ?? const <Jugador>[]) j.id: j.precio};
+  final calculados = calcularPrecios(jugadores, estadisticas, fuerza: fuerzaEquipos(jornadas.expand((j) => j)));
+  final previos = {
+    if (!recalcularPrecios)
+      for (final j in anterior?.jugadores ?? const <Jugador>[]) j.id: j.precio,
+  };
   final conPrecio = [
     for (final j in jugadores)
       Jugador(

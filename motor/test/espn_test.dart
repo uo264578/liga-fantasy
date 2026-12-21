@@ -134,6 +134,32 @@ void main() {
     expect(precios[3], 3);
   });
 
+  test('precios: con los mismos puntos vale más el del mejor equipo', () {
+    const jugadores = [
+      Jugador(id: 1, nombre: 'Líder', equipoId: 1, equipo: 'X', posicion: Posicion.delantero, precio: 0),
+      Jugador(id: 2, nombre: 'Colista', equipoId: 2, equipo: 'Y', posicion: Posicion.delantero, precio: 0),
+    ];
+    final fuerza = fuerzaEquipos([
+      PartidoLiga(
+          id: 1,
+          fecha: DateTime.utc(2026, 9, 1),
+          localId: 1,
+          visitanteId: 2,
+          estado: EstadoPartidoReal.terminado,
+          golesLocal: 2,
+          golesVisitante: 0),
+    ]);
+    expect(fuerza, {1: 1.0, 2: 0.0});
+    final precios = calcularPrecios(jugadores, {
+      1: [
+        const EstadisticasPartido(jugadorId: 1, minutos: 90, goles: 1),
+        const EstadisticasPartido(jugadorId: 2, minutos: 90, goles: 1),
+      ],
+    }, fuerza: fuerza);
+    expect(precios[1], 100);
+    expect(precios[2]!, lessThan(25));
+  });
+
   group('Datos de la liga', () {
     final datos = DatosLiga(
       temporada: '2026-27',

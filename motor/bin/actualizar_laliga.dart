@@ -1,16 +1,18 @@
 // Descarga de ESPN los datos de LaLiga de la temporada actual y los guarda
 // en un JSON que usa la app (por defecto ../app/assets/laliga.json).
 //
-//   dart run bin/actualizar_laliga.dart [salida.json]
+//   dart run bin/actualizar_laliga.dart [--recalcular-precios] [salida.json]
 //
 // Si el fichero ya existe, solo descarga los partidos nuevos y mantiene los
-// precios (son fijos).
+// precios (son fijos). Con --recalcular-precios los vuelve a calcular.
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:motor/motor.dart';
 
-Future<void> main(List<String> args) async {
+Future<void> main(List<String> argumentos) async {
+  final recalcular = argumentos.contains('--recalcular-precios');
+  final args = [for (final a in argumentos) if (!a.startsWith('--')) a];
   final salida = File(args.isNotEmpty ? args.first : '../app/assets/laliga.json');
   DatosLiga? anterior;
   if (salida.existsSync()) {
@@ -37,7 +39,7 @@ Future<void> main(List<String> args) async {
   }
 
   String ultimo = '';
-  final datos = await actualizarDesdeEspn(descargar, anterior: anterior, progreso: (t) {
+  final datos = await actualizarDesdeEspn(descargar, anterior: anterior, recalcularPrecios: recalcular, progreso: (t) {
     final etapa = t.split(' ').first;
     if (etapa != ultimo) stdout.writeln('… $t');
     ultimo = etapa;

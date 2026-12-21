@@ -48,8 +48,15 @@ Eso da 7 formaciones: **3-4-3, 3-5-2, 4-3-3, 4-4-2, 4-5-1, 5-3-2 y 5-4-1**.
 - Presupuesto de una jornada = 200 M + puntos de liga acumulados × 5 M + extra
   del álbum (apartado 7).
 - **Precios fijos.** Se calculan una vez con los puntos que lleva cada jugador
-  en la temporada: el mejor vale 100 M y quien no ha jugado, 3 M. Los
-  jugadores que lleguen después (fichajes) reciben su precio al aparecer.
+  en la temporada **y lo bueno que es su equipo** (puntos por partido en la
+  Liga): valor = puntos × (0,3 + 1,4 × fuerza del equipo), donde la fuerza va
+  de 0 (el peor equipo) a 1 (el mejor). Con los mismos puntos, uno del líder
+  vale unas 5-6 veces más que uno del colista.
+- El de más valor cuesta 100 M y quien no ha jugado, 3 M. La curva deja muy
+  pocos jugadores caros y muchos baratos (ahora: 4 de 50 M o más, 16 de 25 M o
+  más y la mitad a 4 M o menos), así que con 200 M hay que combinar una o dos
+  estrellas con jugadores de equipos más flojos.
+- Los jugadores que lleguen después (fichajes) reciben su precio al aparecer.
 
 ## 4. Puntos de cada futbolista
 
@@ -143,6 +150,5 @@ Cada futbolista se muestra como una carta (ejemplo en `docs/carta/`):
 
 ## 8. Pendiente de decidir
 
-- Fórmula exacta de los precios.
 - Si habrá capitán (puntos dobles).
 - Cuántas vueltas exactas y qué pasa al acabar la temporada.

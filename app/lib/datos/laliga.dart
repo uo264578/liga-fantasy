@@ -11,7 +11,8 @@ import 'jugadores.dart';
 /// Datos reales de la temporada que está usando la app.
 late DatosLiga datosLiga;
 
-const _clave = 'laliga_datos_v1';
+// v2: precios nuevos (según puntos y fuerza del equipo).
+const _clave = 'laliga_datos_v2';
 
 void usarDatos(DatosLiga d) {
   datosLiga = d;

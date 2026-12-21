@@ -14,7 +14,7 @@ Gana quien sume más puntos según cómo jugaron esos futbolistas de verdad.
 | Reglamento | ✅ versión 0.4 (con álbum de cromos) |
 | Motor de reglas (`motor/`, Dart) | ✅ puntos, alineaciones, calendario, clasificación, presupuesto |
 | Datos reales de LaLiga (ESPN, gratis) | ✅ plantillas, calendario, resultados y estadísticas de la temporada actual |
-| Precios de los jugadores | ✅ según los puntos de la temporada (fijos) |
+| Precios de los jugadores | ✅ según los puntos de la temporada y la fuerza del equipo (fijos) |
 | Servidor (cuentas, ligas, cálculo automático cada jornada) | ⏳ |
 | App en Flutter (`app/`) | ✅ jugable con datos reales (en directo o repitiendo la temporada) · ⏳ amigos de verdad |
 

@@ -370,6 +370,8 @@ class Partida extends ChangeNotifier {
       nuevosCromos = (m['nuevos'] as List).cast<int>();
       equiposCompletadosAhora = {...(m['completados'] as List).cast<int>()};
       albumCompletadoAhora = m['albumCompletado'] == true;
+      // Si los precios han cambiado y el 11 guardado ya no cabe, hay que rehacerlo.
+      if (guardada != null && erroresAlineacion(miGuardada, miPresupuesto).isNotEmpty) guardada = null;
       comprobarCierreAutomatico();
       notifyListeners();
     } catch (e) {
