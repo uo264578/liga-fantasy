@@ -1,0 +1,117 @@
+# Reglamento de Liga Fantasy
+
+> Versión 0.1. Todo lo que tiene un número (presupuesto, puntos…) se puede ajustar.
+
+## 1. La idea
+
+Una liga privada entre amigos (unos 10) basada en **LaLiga EA Sports** (primera
+división de España). Cada jornada real juegas un "partido" contra otro amigo:
+cada uno alinea 11 futbolistas reales y gana quien sume más puntos según cómo
+jueguen esos futbolistas en sus partidos de verdad.
+
+## 2. La alineación
+
+- Cada jornada eliges **un 11 nuevo**, sin mercado ni plantilla: puedes poner a
+  quien quieras siempre que no te pases del presupuesto.
+- **Sin suplentes.** Si un jugador no juega, suma 0.
+- **Se pueden repetir jugadores entre amigos.** Tú y tu rival podéis llevar a
+  Mbappé a la vez; dentro de tu 11, cada jugador solo una vez.
+- La alineación se **cierra cuando empieza el primer partido** de la jornada.
+  Si no haces alineación, sumas 0.
+
+### Formaciones
+
+Siempre 1 portero, y además:
+
+| Línea | Mínimo | Máximo |
+|---|---|---|
+| Defensas | 3 | 5 |
+| Centrocampistas | 3 | 5 |
+| Delanteros | 1 | 3 |
+
+Eso da 7 formaciones: **3-4-3, 3-5-2, 4-3-3, 4-4-2, 4-5-1, 5-3-2 y 5-4-1**.
+
+## 3. Presupuesto y precios
+
+- Todos empiezan con **200 millones**.
+- Por cada **punto de liga** conseguido (ver el apartado 5) se ganan **5 millones** más
+  para las jornadas siguientes, como mucho 15 M por jornada. Quien crea la liga
+  puede ponerlo a 1 M por punto para que esté más igualado.
+- Presupuesto de una jornada = 200 M + puntos de liga acumulados × 5 M.
+- **Precios fijos** toda la temporada (por ejemplo Mbappé 100 M). Se calcularán
+  con una fórmula a partir de la temporada anterior y se podrán corregir a mano.
+
+## 4. Puntos de cada futbolista
+
+Se calculan con las estadísticas reales del partido (de API-Football).
+
+| Concepto | POR | DEF | MED | DEL |
+|---|---|---|---|---|
+| Jugar menos de 60 min | +1 | +1 | +1 | +1 |
+| Jugar 60 min o más | +2 | +2 | +2 | +2 |
+| Gol | +10 | +6 | +5 | +4 |
+| Asistencia | +3 | +3 | +3 | +3 |
+| Portería a cero (jugando 60 min o más) | +4 | +3 | +1 | 0 |
+| Cada 2 goles encajados por su equipo | −1 | −1 | – | – |
+| Cada 3 paradas | +1 | – | – | – |
+| Penalti parado | +5 | +5 | +5 | +5 |
+| Penalti fallado | −2 | −2 | −2 | −2 |
+| Penalti cometido | −1 | −1 | −1 | −1 |
+| Gol en propia puerta | −2 | −2 | −2 | −2 |
+| Amarilla | −1 | −1 | −1 | −1 |
+| Roja (la doble amarilla cuenta la primera amarilla y la roja) | −3 | −3 | −3 | −3 |
+
+Además, según la **nota del partido** (0 a 10):
+
+| Nota | Puntos |
+|---|---|
+| 8,5 o más | +4 |
+| 8,0 – 8,4 | +3 |
+| 7,5 – 7,9 | +2 |
+| 7,0 – 7,4 | +1 |
+| 6,0 – 6,9 | 0 |
+| 5,0 – 5,9 | −1 |
+| menos de 5 | −2 |
+
+Si el jugador no juega ni un minuto: **0 puntos**, sin nada más.
+
+## 5. Enfrentamientos y clasificación
+
+- Cada jornada hay enfrentamientos de uno contra uno (con 10 amigos, 5 por jornada).
+- Gana quien sume más puntos con su 11:
+  **victoria 3 puntos, empate 1 a cada uno, derrota 0**.
+- La clasificación se ordena por puntos de liga; si hay empate, por puntos
+  fantasy a favor.
+
+### Calendario
+
+- Se juegan **varias vueltas**. En cada vuelta todos se enfrentan una vez con
+  todos (con 10 amigos, 9 jornadas por vuelta, así que una temporada de LaLiga
+  da para unas 4 vueltas).
+- El orden se sortea y **no se sabe quién es el siguiente rival hasta que acaba
+  la jornada anterior**.
+- Si sois un número impar, cada jornada descansa uno (no suma ni pierde puntos).
+
+### Partidos aplazados
+
+- Si se aplaza un partido real, los jugadores de esos equipos quedan **pendientes**.
+- Los enfrentamientos en los que alguien lleve a uno de esos jugadores no se
+  cierran **hasta que se juegue el partido**. Entonces se suman los puntos de
+  liga y los millones.
+- La liga sigue con normalidad mientras tanto.
+
+## 6. Las cartas
+
+Cada futbolista se muestra como una carta (ejemplo en `docs/carta/`):
+
+- Nombre, equipo, dorsal, posición, nacionalidad y precio.
+- **Sin fotos reales ni escudos oficiales** (tienen derechos de autor y de
+  imagen): un avatar dibujado genérico y un escudo inventado con los colores y
+  las siglas del club.
+- El color del borde según el precio (bronce, plata, oro y especial).
+
+## 7. Pendiente de decidir
+
+- Fórmula exacta de los precios.
+- Si habrá capitán (puntos dobles).
+- Cuántas vueltas exactas y qué pasa al acabar la temporada.

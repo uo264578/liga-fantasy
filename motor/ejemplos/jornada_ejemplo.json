@@ -1,0 +1,44 @@
+{
+  "nota": "Datos INVENTADOS con el mismo formato que API-Football, solo para probar sin clave. Equipos y jugadores ficticios.",
+  "temporada": 0,
+  "jornada": 1,
+  "partidos": [
+    {
+      "fixture": {
+        "fixture": {"id": 1, "date": "2026-01-10T16:00:00+00:00", "status": {"short": "FT"}},
+        "league": {"id": 140, "round": "Regular Season - 1"},
+        "teams": {"home": {"id": 9001, "name": "Club Ejemplo"}, "away": {"id": 9002, "name": "Deportivo Prueba"}},
+        "goals": {"home": 2, "away": 1}
+      },
+      "players": {"response": [
+        {"team": {"id": 9001, "name": "Club Ejemplo"}, "players": [
+          {"player": {"id": 101, "name": "Portero Uno"}, "statistics": [{"games": {"minutes": 90, "position": "G", "rating": "7.4"}, "goals": {"total": null, "conceded": 1, "assists": null, "saves": 4}, "cards": {"yellow": 0, "red": 0}, "penalty": {"commited": null, "missed": 0, "saved": 0}}]},
+          {"player": {"id": 102, "name": "Defensa Firme"}, "statistics": [{"games": {"minutes": 90, "position": "D", "rating": "7.0"}, "goals": {"total": null, "conceded": 0, "assists": 1, "saves": null}, "cards": {"yellow": 1, "red": 0}, "penalty": {"commited": null, "missed": 0, "saved": 0}}]},
+          {"player": {"id": 103, "name": "Medio Creativo"}, "statistics": [{"games": {"minutes": 78, "position": "M", "rating": "8.1"}, "goals": {"total": 1, "conceded": 0, "assists": 1, "saves": null}, "cards": {"yellow": 0, "red": 0}, "penalty": {"commited": null, "missed": 0, "saved": 0}}]},
+          {"player": {"id": 104, "name": "Delantero Rápido"}, "statistics": [{"games": {"minutes": 90, "position": "F", "rating": "8.6"}, "goals": {"total": 1, "conceded": 0, "assists": null, "saves": null}, "cards": {"yellow": 0, "red": 0}, "penalty": {"commited": null, "missed": 1, "saved": 0}}]},
+          {"player": {"id": 105, "name": "Suplente Joven"}, "statistics": [{"games": {"minutes": 12, "position": "M", "rating": "6.5"}, "goals": {"total": null, "conceded": 0, "assists": null, "saves": null}, "cards": {"yellow": 0, "red": 0}, "penalty": {"commited": null, "missed": 0, "saved": 0}}]},
+          {"player": {"id": 106, "name": "Banquillo Fijo"}, "statistics": [{"games": {"minutes": null, "position": "D", "rating": null}, "goals": {"total": null, "conceded": 0, "assists": null, "saves": null}, "cards": {"yellow": 0, "red": 0}, "penalty": {"commited": null, "missed": 0, "saved": 0}}]}
+        ]},
+        {"team": {"id": 9002, "name": "Deportivo Prueba"}, "players": [
+          {"player": {"id": 201, "name": "Portero Dos"}, "statistics": [{"games": {"minutes": 90, "position": "G", "rating": "6.2"}, "goals": {"total": null, "conceded": 2, "assists": null, "saves": 2}, "cards": {"yellow": 0, "red": 0}, "penalty": {"commited": null, "missed": 0, "saved": 1}}]},
+          {"player": {"id": 202, "name": "Central Duro"}, "statistics": [{"games": {"minutes": 64, "position": "D", "rating": "5.4"}, "goals": {"total": null, "conceded": 0, "assists": null, "saves": null}, "cards": {"yellow": 1, "red": 1}, "penalty": {"commited": 1, "missed": 0, "saved": 0}}]},
+          {"player": {"id": 203, "name": "Pivote Tranquilo"}, "statistics": [{"games": {"minutes": 90, "position": "M", "rating": "6.8"}, "goals": {"total": null, "conceded": 0, "assists": null, "saves": null}, "cards": {"yellow": 0, "red": 0}, "penalty": {"commited": null, "missed": 0, "saved": 0}}]},
+          {"player": {"id": 204, "name": "Ariete Goleador"}, "statistics": [{"games": {"minutes": 90, "position": "F", "rating": "7.2"}, "goals": {"total": 1, "conceded": 0, "assists": null, "saves": null}, "cards": {"yellow": 0, "red": 0}, "penalty": {"commited": null, "missed": 0, "saved": 0}}]}
+        ]}
+      ]},
+      "events": {"response": [
+        {"time": {"elapsed": 23}, "team": {"id": 9001}, "player": {"id": 103, "name": "Medio Creativo"}, "type": "Goal", "detail": "Normal Goal"},
+        {"time": {"elapsed": 55}, "team": {"id": 9002}, "player": {"id": 204, "name": "Ariete Goleador"}, "type": "Goal", "detail": "Normal Goal"},
+        {"time": {"elapsed": 81}, "team": {"id": 9001}, "player": {"id": 104, "name": "Delantero Rápido"}, "type": "Goal", "detail": "Normal Goal"}
+      ]}
+    },
+    {
+      "fixture": {
+        "fixture": {"id": 2, "date": "2026-01-11T18:30:00+00:00", "status": {"short": "PST"}},
+        "league": {"id": 140, "round": "Regular Season - 1"},
+        "teams": {"home": {"id": 9003, "name": "Atlético Inventado"}, "away": {"id": 9004, "name": "Real Ficticio"}},
+        "goals": {"home": null, "away": null}
+      }
+    }
+  ]
+}

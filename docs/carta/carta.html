@@ -1,0 +1,51 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Lilita;src:url(lilita_one_regular.ttf)}
+body{margin:0;background:#1d2433;display:flex;justify-content:center;align-items:center;height:100vh;font-family:Lilita,sans-serif}
+.carta{width:320px;height:460px;border-radius:22px;position:relative;overflow:hidden;
+ background:linear-gradient(160deg,#fff3c4 0%,#f2c94c 35%,#c99a2e 70%,#8a6418 100%);
+ box-shadow:0 18px 40px rgba(0,0,0,.5), inset 0 0 0 4px rgba(255,255,255,.55), inset 0 0 0 7px #8a6418}
+.brillo{position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.45) 42%,transparent 54%)}
+.arriba{position:absolute;top:22px;left:22px;color:#3b2a08;text-align:center;line-height:1}
+.arriba .pos{font-size:22px;background:#3b2a08;color:#ffe08a;border-radius:8px;padding:4px 8px;margin-top:6px}
+.dorsal{font-size:46px}
+.bandera{position:absolute;top:24px;right:22px;width:44px;height:30px;border-radius:5px;overflow:hidden;display:flex;box-shadow:0 2px 4px rgba(0,0,0,.3)}
+.bandera i{flex:1}
+.club{position:absolute;top:62px;right:20px;width:48px;height:56px;}
+.avatar{position:absolute;left:50%;top:70px;transform:translateX(-50%)}
+.nombre{position:absolute;bottom:108px;width:100%;text-align:center;font-size:40px;color:#2a1d05;letter-spacing:1px;text-shadow:0 2px 0 rgba(255,255,255,.5)}
+.equipo{position:absolute;bottom:88px;width:100%;text-align:center;font-size:17px;color:#5a4210}
+.pie{position:absolute;bottom:18px;left:18px;right:18px;height:58px;background:#2a1d05;border-radius:14px;display:flex;align-items:center;justify-content:space-around;color:#ffe08a}
+.pie div{text-align:center;line-height:1.05}.pie b{display:block;font-size:26px;color:#fff}.pie span{font-size:13px;opacity:.85}
+.nota{color:#cfd6e4;font-family:sans-serif;font-size:14px;max-width:300px;margin-left:40px;line-height:1.5}
+.nota h3{font-family:Lilita;color:#fff;font-weight:normal;font-size:20px;margin:0 0 8px}
+</style></head><body>
+<div class="carta"><div class="brillo"></div>
+ <div class="arriba"><div class="dorsal">10</div><div class="pos">DEL</div></div>
+ <div class="bandera"><i style="background:#0055a4"></i><i style="background:#fff"></i><i style="background:#ef4135"></i></div>
+ <svg class="club" viewBox="0 0 48 56"><path d="M4 4h40v24c0 14-10 22-20 26C14 50 4 42 4 28z" fill="#fff" stroke="#3b2a08" stroke-width="3"/><path d="M4 18h40v8H4z" fill="#6b3fa0"/><text x="24" y="44" text-anchor="middle" font-family="Lilita" font-size="12" fill="#3b2a08">RMA</text></svg>
+ <svg class="avatar" width="220" height="230" viewBox="0 0 220 230">
+  <defs><radialGradient id="g" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+  <circle cx="110" cy="105" r="100" fill="url(#g)"/>
+  <!-- cuerpo con camiseta blanca -->
+  <path d="M20 230c4-52 30-78 62-86l28 14 28-14c32 8 58 34 62 86z" fill="#fbfbfb" stroke="#3b2a08" stroke-width="4"/>
+  <path d="M82 144l28 14 28-14-6-8-22 10-22-10z" fill="#6b3fa0"/>
+  <path d="M32 200l18-8M188 200l-18-8" stroke="#6b3fa0" stroke-width="6" stroke-linecap="round"/>
+  <text x="110" y="214" text-anchor="middle" font-family="Lilita" font-size="44" fill="#6b3fa0" stroke="#3b2a08" stroke-width="1.5">10</text>
+  <!-- cuello y cabeza (silueta generica) -->
+  <rect x="96" y="112" width="28" height="30" rx="8" fill="#3d2a1e"/>
+  <ellipse cx="110" cy="80" rx="40" ry="46" fill="#4a3324"/>
+  <ellipse cx="110" cy="80" rx="40" ry="46" fill="none" stroke="#2a1d05" stroke-width="4"/>
+  <path d="M74 66c6-30 66-34 74 0-14-10-58-10-74 0z" fill="#1c130c"/>
+ </svg>
+ <div class="nombre">MBAPPÉ</div>
+ <div class="equipo">Kylian Mbappé · Real Madrid</div>
+ <div class="pie"><div><b>100 M</b><span>Precio</span></div><div><b>12</b><span>Últ. jornada*</span></div><div><b>Oro</b><span>Rareza</span></div></div>
+</div>
+<div class="nota"><h3>Por qué es legal</h3>
+✔ Sin foto: avatar genérico dibujado, no es su cara.<br>
+✔ Sin escudo oficial: un escudo inventado con los colores del club y sus siglas.<br>
+✔ Sin logo de LaLiga.<br>
+✔ Nombre, equipo, dorsal, posición y nacionalidad son datos públicos.<br>
+✔ Fuente propia (Lilita One, licencia libre).<br><br>
+<span style="opacity:.7">* Los puntos son de ejemplo, no son reales.</span></div>
+</body></html>
