@@ -157,6 +157,37 @@ class DatosLiga {
     return PuntosJornada(estadoPorEquipo: estado, puntosPorJugador: puntos);
   }
 
+  /// Puntos de cada jugador sumando los partidos jugados antes de [antesDe]
+  /// (todos si es null).
+  Map<int, int> puntosTemporada({DateTime? antesDe, ReglasPuntuacion reglas = const ReglasPuntuacion()}) {
+    final total = <int, int>{};
+    for (final jornada in jornadas) {
+      for (final p in jornada) {
+        if (antesDe != null && !p.fecha.isBefore(antesDe)) continue;
+        for (final s in estadisticas[p.id] ?? const <EstadisticasPartido>[]) {
+          final j = jugadorPorId[s.jugadorId];
+          if (j != null) total[j.id] = (total[j.id] ?? 0) + reglas.calcular(j.posicion, s).total;
+        }
+      }
+    }
+    return total;
+  }
+
+  /// Jugadores de la primera plantilla: los dorsales del 1 al 25 (en LaLiga
+  /// los del filial llevan del 26 en adelante) y cualquiera que ya haya
+  /// jugado en Liga esta temporada.
+  List<Jugador> get primeraPlantilla {
+    final jugaron = <int>{
+      for (final l in estadisticas.values)
+        for (final s in l)
+          if (s.minutos > 0) s.jugadorId,
+    };
+    return [
+      for (final j in jugadores)
+        if ((j.dorsal != null && j.dorsal! >= 1 && j.dorsal! <= 25) || jugaron.contains(j.id)) j,
+    ];
+  }
+
   /// Estadísticas de un jugador en la jornada [n] (null si no jugó o falta).
   EstadisticasPartido? estadisticasDe(int jugadorId, int n) {
     for (final p in jornadas[n - 1]) {

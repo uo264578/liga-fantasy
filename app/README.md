@@ -22,11 +22,12 @@ flutter run
 ## Pantallas
 
 - **Alineación**: eliges formación y tocas cada hueco para elegir jugador sin
-  pasarte del presupuesto. "Rellenar" completa los huecos vacíos.
+  pasarte del presupuesto. "Rellenar" completa los huecos vacíos y "Guardar 11"
+  lo guarda (se puede cambiar hasta que empiece la jornada).
 - **Jornada**: tu rival, el resultado, los puntos de cada jugador (toca uno
   para ver su carta y el desglose) y los partidos reales de la jornada.
-- **Álbum**: los cromos de cada equipo; se desbloquean al alinear a los
-  jugadores. 15 de un equipo: +10 M; todos los equipos: +50 M.
+- **Álbum**: los cromos de cada equipo; se desbloquean cuando empieza la
+  jornada con ellos en tu 11. 15 de un equipo: +10 M; todos los equipos: +50 M.
 - **Clasificación**: puntos, desempate y presupuesto de cada uno.
 
 Los datos vienen en `assets/laliga.json` y se pueden actualizar desde la propia

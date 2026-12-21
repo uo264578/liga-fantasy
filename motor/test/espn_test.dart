@@ -147,6 +147,7 @@ void main() {
       jugadores: const [
         Jugador(id: 7, nombre: 'Siete', equipoId: 1, equipo: 'Uno', posicion: Posicion.delantero, precio: 20, dorsal: 7),
         Jugador(id: 8, nombre: 'Ocho', equipoId: 3, equipo: 'Tres', posicion: Posicion.medio, precio: 5),
+        Jugador(id: 9, nombre: 'Filial', equipoId: 1, equipo: 'Uno', posicion: Posicion.medio, precio: 3, dorsal: 34),
       ],
       jornadas: [
         [
@@ -158,6 +159,16 @@ void main() {
         1: [const EstadisticasPartido(jugadorId: 7, minutos: 90, goles: 1, nota: 8.1)],
       },
     );
+
+    test('primera plantilla: dorsales 1-25 o que ya hayan jugado', () {
+      expect(datos.primeraPlantilla.map((j) => j.id), [7]);
+    });
+
+    test('puntos de la temporada hasta una fecha', () {
+      final todos = datos.puntosTemporada();
+      expect(todos[7], const ReglasPuntuacion().calcular(Posicion.delantero, datos.estadisticas[1]!.first).total);
+      expect(datos.puntosTemporada(antesDe: DateTime.utc(2026, 9, 1)), isEmpty);
+    });
 
     test('se guarda y se lee igual', () {
       final copia = DatosLiga.fromJson(jsonDecode(jsonEncode(datos.toJson())) as Map<String, dynamic>);

@@ -46,7 +46,7 @@ class Cabecera extends StatelessWidget {
         if (p.directo && !p.cerrada && p.cierre != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text('Se cierra el ${fechaCorta(p.cierre!)} (empieza la jornada real)',
+            child: Text('Puedes cambiar tu 11 hasta el ${fechaCorta(p.cierre!)}',
                 style: const TextStyle(fontSize: 12, color: Colors.white60)),
           ),
         if (mostrarPresupuesto) ...[

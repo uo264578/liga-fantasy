@@ -62,20 +62,33 @@ class _PantallaJornadaState extends State<PantallaJornada> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(
-                p.errores.isEmpty
-                    ? 'Tu 11 está listo. Al cerrarlo ya no se puede cambiar y se descubren los 11 de los demás.'
-                    : 'Antes de cerrar tienes que completar tu 11 en la pestaña Alineación.',
+                p.guardada == null
+                    ? 'Todavía no has guardado tu 11. Hazlo en la pestaña Alineación antes de que empiece la jornada '
+                        '(si no, sumarás 0 puntos).'
+                    : p.hayCambios
+                        ? 'Tienes cambios sin guardar en la alineación: si empieza la jornada se jugará el 11 guardado.'
+                        : 'Tu 11 está guardado. Puedes cambiarlo hasta que empiece la jornada.',
                 style: const TextStyle(color: Colors.white70),
               ),
+              const SizedBox(height: 6),
+              Text(
+                p.directo
+                    ? 'La jornada empieza sola el ${fechaCorta(p.cierre!)}: entonces se fijan los 11, '
+                        'se descubren los de los demás y los tuyos pasan al álbum.'
+                    : 'Al jugar la jornada se fijan los 11, se descubren los de los demás y los tuyos pasan al álbum.',
+                style: const TextStyle(color: Colors.white54, fontSize: 13),
+              ),
               const SizedBox(height: 12),
-              if (p.errores.isEmpty)
-                FilledButton.icon(
-                  onPressed: p.cerrarJornada,
-                  icon: const Icon(Icons.lock),
-                  label: const Text('Cerrar mi 11'),
-                )
-              else
+              if (p.guardada == null || p.hayCambios)
                 OutlinedButton(onPressed: widget.irAAlineacion, child: const Text('Ir a la alineación')),
+              if (!p.directo && p.guardada != null) ...[
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: p.empezarJornada,
+                  icon: const Icon(Icons.sports_soccer),
+                  label: const Text('Jugar jornada'),
+                ),
+              ],
             ]),
           )
         else

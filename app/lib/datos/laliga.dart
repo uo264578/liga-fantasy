@@ -17,7 +17,8 @@ void usarDatos(DatosLiga d) {
   datosLiga = d;
   equipos = [for (final e in d.equipos) equipoDe(e)]..sort((a, b) => a.nombre.compareTo(b.nombre));
   equipoPorId = {for (final e in equipos) e.id: e};
-  catalogo = d.jugadores;
+  catalogo = d.primeraPlantilla;
+  puntosTemporada = d.puntosTemporada();
   jugadorPorId = d.jugadorPorId;
 }
 

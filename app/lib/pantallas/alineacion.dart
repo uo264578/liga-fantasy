@@ -39,11 +39,16 @@ class PantallaAlineacion extends StatelessWidget {
       ),
       Expanded(child: _Campo(p)),
       if (p.cerrada)
-        _Aviso('Alineación cerrada. Mira los puntos en "Jornada".', Icons.lock, colorOro)
+        _Aviso('La jornada ya ha empezado: este es tu 11. Mira los puntos en "Jornada".', Icons.lock, colorOro)
       else if (p.finTemporada)
         _Aviso('La temporada ha terminado.', Icons.flag, colorOro)
       else if (errores.isNotEmpty && p.miAlineacion.length == 11)
-        _Aviso(errores.join('\n'), Icons.error_outline, colorRojo),
+        _Aviso(errores.join('\n'), Icons.error_outline, colorRojo)
+      else if (p.guardada != null && p.hayCambios)
+        _Aviso('Tienes cambios sin guardar. Si empieza la jornada se jugará el 11 guardado.', Icons.edit_note,
+            colorOro, accion: ('Deshacer', p.descartarCambios))
+      else if (p.guardada != null)
+        _Aviso('11 guardado. Puedes cambiarlo hasta que empiece la jornada.', Icons.check_circle, colorVerde),
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
         child: Row(children: [
@@ -66,13 +71,14 @@ class PantallaAlineacion extends StatelessWidget {
             child: FilledButton(
               onPressed: p.cerrada
                   ? irAJornada
-                  : errores.isEmpty
-                      ? () {
-                          p.cerrarJornada();
-                          irAJornada();
-                        }
+                  : p.puedeGuardar
+                      ? p.guardarAlineacion
                       : null,
-              child: Text(p.cerrada ? 'Ver jornada' : 'Cerrar 11'),
+              child: Text(p.cerrada
+                  ? 'Ver jornada'
+                  : p.guardada != null && !p.hayCambios
+                      ? 'Guardado'
+                      : 'Guardar 11'),
             ),
           ),
         ]),
@@ -82,10 +88,11 @@ class PantallaAlineacion extends StatelessWidget {
 }
 
 class _Aviso extends StatelessWidget {
-  const _Aviso(this.texto, this.icono, this.color);
+  const _Aviso(this.texto, this.icono, this.color, {this.accion});
   final String texto;
   final IconData icono;
   final Color color;
+  final (String, VoidCallback)? accion;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -101,6 +108,8 @@ class _Aviso extends StatelessWidget {
           Icon(icono, color: color, size: 20),
           const SizedBox(width: 8),
           Expanded(child: Text(texto)),
+          if (accion != null)
+            TextButton(onPressed: accion!.$2, child: Text(accion!.$1, style: const TextStyle(color: colorOro))),
         ]),
       );
 }

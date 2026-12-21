@@ -44,7 +44,11 @@ class Partida extends ChangeNotifier {
   Formacion formacion = formacionesValidas.firstWhere((f) => f.nombre == '4-3-3');
   Map<Posicion, List<Jugador?>> huecos = {};
 
-  /// Alineaciones cerradas de cada jornada: jornada -> participante -> ids.
+  /// Tu 11 guardado. Se puede cambiar y volver a guardar hasta que empiece
+  /// la jornada; entonces se usa este (y sigue guardado para la siguiente).
+  List<int>? guardada;
+
+  /// Alineaciones de cada jornada ya empezada: jornada -> participante -> ids.
   Map<int, Map<String, List<int>>> cerradas = {};
 
   /// Cromos desbloqueados de cada participante.
@@ -87,11 +91,24 @@ class Partida extends ChangeNotifier {
   final Map<int, PuntosJornada> _puntos = {};
   List<FilaClasificacion>? _tabla;
 
+  Object? _claveTemporada;
+
   @override
   void notifyListeners() {
     _puntos.clear();
     _tabla = null;
+    _actualizarPuntosTemporada();
     super.notifyListeners();
+  }
+
+  /// Los puntos de temporada de las cartas cuentan solo hasta la jornada que
+  /// estamos jugando (en la repetición no se ve el futuro).
+  void _actualizarPuntosTemporada() {
+    final antesDe = (!empezada || finTemporada) ? null : datosLiga.inicioJornada(jornadaLaLiga);
+    final clave = (datosLiga, antesDe);
+    if (clave == _claveTemporada) return;
+    _claveTemporada = clave;
+    puntosTemporada = datosLiga.puntosTemporada(antesDe: antesDe, reglas: reglas);
   }
 
   PuntosJornada puntosDe(int j) => _puntos[j] ??= datosLiga.puntosDeJornada(laLigaDe(j), reglas);
@@ -154,6 +171,18 @@ class Partida extends ChangeNotifier {
   int get gastado => costeAlineacion(miAlineacion);
   List<String> get errores => erroresAlineacion(miAlineacion, miPresupuesto);
 
+  List<Jugador> get miGuardada => _ids(guardada ?? const []);
+
+  /// true si el 11 del campo es distinto del guardado.
+  bool get hayCambios {
+    final g = guardada;
+    if (g == null) return miAlineacion.isNotEmpty;
+    final ahora = miAlineacion.map((j) => j.id).toSet();
+    return ahora.length != g.length || !ahora.containsAll(g);
+  }
+
+  bool get puedeGuardar => !cerrada && errores.isEmpty && hayCambios;
+
   // ---- Empezar ------------------------------------------------------------------
 
   /// Repetición: empieza en la jornada 1 de LaLiga con lo ya jugado.
@@ -170,6 +199,7 @@ class Partida extends ChangeNotifier {
     }
     jornada = 1;
     cerradas = {};
+    guardada = null;
     album = {};
     nuevosCromos = [];
     equiposCompletadosAhora = {};
@@ -227,15 +257,41 @@ class Partida extends ChangeNotifier {
     _cambio();
   }
 
-  // ---- Cerrar y avanzar ---------------------------------------------------------
+  /// Guarda tu 11 para la jornada (se puede volver a guardar hasta que empiece).
+  void guardarAlineacion() {
+    if (!puedeGuardar) return;
+    guardada = [for (final j in miAlineacion) j.id];
+    _cambio();
+  }
 
-  /// Cierra las alineaciones de la jornada. [forzar] permite cerrar con una
-  /// alineación incompleta (cuando empieza la jornada real y no la acabaste).
-  void cerrarJornada({bool forzar = false}) {
-    if (cerrada || finTemporada || (!forzar && errores.isNotEmpty)) return;
+  /// Vuelve a poner en el campo el 11 guardado.
+  void descartarCambios() {
+    if (cerrada) return;
+    _ponerEnCampo(miGuardada);
+    _cambio();
+  }
+
+  void _ponerEnCampo(List<Jugador> once) {
+    if (once.length == 11) formacion = formacionDe(once) ?? formacion;
+    huecos.clear();
+    for (final j in once) {
+      (huecos[j.posicion] ??= []).add(j);
+    }
+    _ajustarHuecos();
+  }
+
+  // ---- Empezar la jornada y avanzar ------------------------------------------
+
+  /// Empieza la jornada: se fijan los 11 guardados (el tuyo y los de los
+  /// demás) y se desbloquean sus cromos. En directo pasa solo al empezar el
+  /// primer partido real; en la repetición lo hace el botón "Jugar jornada".
+  /// Si no guardaste ningún 11, juegas sin jugadores (0 puntos).
+  void empezarJornada() {
+    if (cerrada || finTemporada) return;
     final azar = Random(semilla + jornada * 31);
+    final mio = miGuardada;
     final lineas = <String, List<int>>{
-      yo: [if (errores.isEmpty) ...miAlineacion.map((j) => j.id)],
+      yo: [if (erroresAlineacion(mio, miPresupuesto).isEmpty) ...mio.map((j) => j.id)],
     };
     for (final a in amigos) {
       if (a != yo) lineas[a] = alineacionAleatoria(presupuesto(a), azar).map((j) => j.id).toList();
@@ -246,6 +302,7 @@ class Partida extends ChangeNotifier {
       (album[e.key] ??= {}).addAll(e.value);
     }
     cerradas[jornada] = lineas;
+    _ponerEnCampo(mio);
     final despues = estadoAlbum(yo);
     equiposCompletadosAhora = despues.equiposCompletos.difference(antes.equiposCompletos);
     albumCompletadoAhora = despues.albumCompleto && !antes.albumCompleto;
@@ -261,11 +318,11 @@ class Partida extends ChangeNotifier {
     _cambio();
   }
 
-  /// En directo, si la jornada real ya empezó y no cerraste, se cierra sola.
+  /// En directo, cuando empieza la jornada real se empieza la nuestra sola.
   void comprobarCierreAutomatico() {
     final c = cierre;
     if (empezada && directo && !cerrada && c != null && DateTime.now().isAfter(c)) {
-      cerrarJornada(forzar: true);
+      empezarJornada();
     }
   }
 
@@ -300,6 +357,7 @@ class Partida extends ChangeNotifier {
         (huecos[j.posicion] ??= []).add(j);
       }
       _ajustarHuecos();
+      guardada = (m['guardada'] as List?)?.cast<int>();
       cerradas = {
         for (final e in (m['cerradas'] as Map).entries)
           int.parse(e.key as String): {
@@ -330,6 +388,7 @@ class Partida extends ChangeNotifier {
         'jornada': jornada,
         'formacion': formacion.nombre,
         'alineacion': [for (final j in miAlineacion) j.id],
+        'guardada': guardada,
         'cerradas': {
           for (final e in cerradas.entries) '${e.key}': e.value,
         },

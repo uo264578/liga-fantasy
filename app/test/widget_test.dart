@@ -40,7 +40,8 @@ void main() {
     for (var n = 1; n <= 9; n++) {
       p.autocompletar();
       expect(p.errores, isEmpty);
-      p.cerrarJornada();
+      p.guardarAlineacion();
+      p.empezarJornada();
       expect(p.cerrada, isTrue);
       expect(p.miResultado!.pendiente, isFalse);
       expect(p.puedeAvanzar, isTrue);
@@ -53,11 +54,36 @@ void main() {
     expect(p.presupuesto(Partida.yo), 200 + yo.puntos * 5 + p.estadoAlbum(Partida.yo).millonesExtra);
   });
 
-  test('cerrar la jornada desbloquea los 11 cromos', () {
+  test('solo son alineables los de la primera plantilla', () {
+    expect(catalogo.length, lessThan(datosLiga.jugadores.length));
+    for (final j in catalogo.where((j) => j.dorsal != null && j.dorsal! > 25)) {
+      expect(puntosTemporada.containsKey(j.id) || datosLiga.estadisticas.values.any((l) => l.any((s) => s.jugadorId == j.id)),
+          isTrue, reason: j.nombre);
+    }
+  });
+
+  test('guardar el 11 no da cromos; se puede cambiar hasta que empieza la jornada', () {
+    final p = Partida()..empezar(enDirecto: false);
+    p.autocompletar();
+    final primero = p.miAlineacion.map((j) => j.id).toSet();
+    p.guardarAlineacion();
+    expect(p.hayCambios, isFalse);
+    expect(p.album[Partida.yo] ?? const {}, isEmpty);
+    // Cambiar un jugador y no guardar: al empezar se juega el guardado.
+    p.ponerJugador(Posicion.delantero, 0, null);
+    expect(p.hayCambios, isTrue);
+    p.autocompletar();
+    p.empezarJornada();
+    expect(p.cerradas[1]![Partida.yo]!.toSet(), primero);
+    expect(p.miAlineacion.map((j) => j.id).toSet(), primero);
+  });
+
+  test('empezar la jornada desbloquea los 11 cromos', () {
     final p = Partida()..empezar(enDirecto: false);
     p.autocompletar();
     final ids = p.miAlineacion.map((j) => j.id).toSet();
-    p.cerrarJornada();
+    p.guardarAlineacion();
+    p.empezarJornada();
     expect(p.album[Partida.yo], ids);
     expect(p.nuevosCromos.toSet(), ids);
     expect(p.album.length, Partida.amigos.length);
@@ -67,11 +93,12 @@ void main() {
     final p = Partida()..empezar(enDirecto: true);
     expect(p.jornadaLaLiga, greaterThanOrEqualTo(datosLiga.jornadaEnCurso));
     p.autocompletar();
-    p.cerrarJornada();
+    p.guardarAlineacion();
+    p.empezarJornada();
     expect(p.puedeAvanzar, datosLiga.jornadaTerminada(p.jornadaLaLiga));
   });
 
-  testWidgets('la app arranca, se elige modo y se cierra una jornada', (tester) async {
+  testWidgets('la app arranca, se elige modo y se guarda el 11 y se juega una jornada', (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.75;
@@ -89,7 +116,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(partida.miAlineacion, hasLength(11));
 
-    await tester.tap(find.text('Cerrar 11'));
+    await tester.tap(find.text('Guardar 11'));
+    await tester.pumpAndSettle();
+    expect(find.text('Guardado'), findsOneWidget);
+    expect(partida.album[Partida.yo] ?? const {}, isEmpty);
+
+    await tester.tap(find.text('Jornada').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jugar jornada'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Siguiente jornada'), findsOneWidget);
 

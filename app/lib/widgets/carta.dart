@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:motor/motor.dart';
 
 import '../datos/equipos.dart';
+import '../datos/jugadores.dart';
 
 enum Rareza {
   bronce('Bronce', [Color(0xFFF3D2B3), Color(0xFFCD8F5A), Color(0xFF8C5530)], Color(0xFF3A2010)),
@@ -70,13 +71,26 @@ class CartaJugador extends StatelessWidget {
                     child: Text(jugador.posicion.abreviatura,
                         style: _lilita.copyWith(fontSize: 22, color: r.degradado.first)),
                   ),
+                  const SizedBox(height: 6),
+                  Text('${puntosTemporada[jugador.id] ?? 0}',
+                      style: _lilita.copyWith(fontSize: 28, color: tinta, height: 1)),
+                  Text('pts', style: _lilita.copyWith(fontSize: 14, color: tinta.withValues(alpha: 0.75), height: 1)),
                 ]),
               ),
-              Positioned(right: 20, top: 22, child: Escudo(equipo, tamano: 54, borde: tinta)),
+              Positioned(
+                right: 16,
+                top: 22,
+                width: 62,
+                child: Column(children: [
+                  Escudo(equipo, tamano: 54, borde: tinta, conSiglas: false),
+                  const SizedBox(height: 4),
+                  Text(equipo.siglas, style: _lilita.copyWith(fontSize: 22, color: tinta, height: 1)),
+                ]),
+              ),
               Positioned(
                 left: 50,
                 top: 66,
-                child: SizedBox(width: 220, height: 230, child: CustomPaint(painter: _Avatar(jugador, equipo, tinta))),
+                child: SizedBox(width: 220, height: 230, child: CustomPaint(painter: _Avatar(jugador, equipo, r))),
               ),
               Positioned(
                 left: 8,
@@ -105,7 +119,7 @@ class CartaJugador extends StatelessWidget {
                   decoration: BoxDecoration(color: tinta, borderRadius: BorderRadius.circular(14)),
                   child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
                     _dato('${jugador.precio} M', 'Precio', r),
-                    if (puntos != null) _dato('$puntos', 'Puntos', r),
+                    if (puntos != null) _dato('$puntos', 'Jornada', r),
                     _dato(r.nombre, 'Rareza', r),
                   ]),
                 ),
@@ -158,13 +172,25 @@ class MiniCarta extends StatelessWidget {
             Positioned(
               left: 6,
               top: 5,
-              child: Text(jugador.posicion.abreviatura, style: _lilita.copyWith(fontSize: 15, color: r.tinta)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(jugador.posicion.abreviatura, style: _lilita.copyWith(fontSize: 15, color: r.tinta, height: 1.1)),
+                Text('${puntosTemporada[jugador.id] ?? 0}',
+                    style: _lilita.copyWith(fontSize: 14, color: r.tinta, height: 1.1)),
+              ]),
             ),
-            Positioned(right: 5, top: 5, child: Escudo(equipo, tamano: 20, borde: r.tinta, conSiglas: false)),
+            Positioned(
+              right: 4,
+              top: 5,
+              width: 26,
+              child: Column(children: [
+                Escudo(equipo, tamano: 20, borde: r.tinta, conSiglas: false),
+                Text(equipo.siglas, style: _lilita.copyWith(fontSize: 10, color: r.tinta, height: 1.2)),
+              ]),
+            ),
             Positioned(
               left: 12,
               top: 20,
-              child: SizedBox(width: 76, height: 80, child: CustomPaint(painter: _Avatar(jugador, equipo, r.tinta))),
+              child: SizedBox(width: 76, height: 80, child: CustomPaint(painter: _Avatar(jugador, equipo, r))),
             ),
             Positioned(
               left: 0,
@@ -298,23 +324,23 @@ class _PintorEscudo extends CustomPainter {
 }
 
 /// Avatar genérico (no reproduce la cara de nadie): silueta con la camiseta
-/// del club. El tono de piel y el pelo varían según el id para que no sean
-/// todos iguales.
+/// del club. No tenemos datos del aspecto de cada jugador, así que la cara
+/// no lleva tonos de piel: va en los colores de la carta (estilo silueta),
+/// igual para todos. El peinado varía según el id.
 class _Avatar extends CustomPainter {
-  _Avatar(this.jugador, this.equipo, this.tinta);
+  _Avatar(this.jugador, this.equipo, this.rareza);
   final Jugador jugador;
   final Equipo equipo;
-  final Color tinta;
+  final Rareza rareza;
 
-  static const _pieles = [Color(0xFFF1C9A5), Color(0xFFE0AC86), Color(0xFFC68B5E), Color(0xFF8D5A3B), Color(0xFF5E3B26)];
-  static const _pelos = [Color(0xFF1C130C), Color(0xFF3B2414), Color(0xFF6B4423), Color(0xFFC9A15B), Color(0xFF111111)];
+  Color get tinta => rareza.tinta;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 220, size.height / 230);
     final semilla = jugador.id * 2654435761 % 1000;
-    final piel = _pieles[semilla % _pieles.length];
-    final pelo = _pelos[(semilla ~/ 5) % _pelos.length];
+    final piel = Color.lerp(rareza.degradado[1], Colors.white, 0.45)!;
+    final pelo = Color.lerp(tinta, rareza.degradado[2], 0.35)!;
     final contorno = Paint()
       ..color = tinta
       ..style = PaintingStyle.stroke
@@ -409,5 +435,5 @@ class _Avatar extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _Avatar old) => old.jugador.id != jugador.id;
+  bool shouldRepaint(covariant _Avatar old) => old.jugador.id != jugador.id || old.rareza != rareza;
 }

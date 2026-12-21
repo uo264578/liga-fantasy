@@ -11,7 +11,7 @@ Gana quien sume más puntos según cómo jugaron esos futbolistas de verdad.
 
 | Parte | Estado |
 |---|---|
-| Reglamento | ✅ versión 0.2 (con álbum de cromos) |
+| Reglamento | ✅ versión 0.4 (con álbum de cromos) |
 | Motor de reglas (`motor/`, Dart) | ✅ puntos, alineaciones, calendario, clasificación, presupuesto |
 | Datos reales de LaLiga (ESPN, gratis) | ✅ plantillas, calendario, resultados y estadísticas de la temporada actual |
 | Precios de los jugadores | ✅ según los puntos de la temporada (fijos) |

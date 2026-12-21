@@ -1,6 +1,6 @@
 # Reglamento de Liga Fantasy
 
-> Versión 0.3. Todo lo que tiene un número (presupuesto, puntos…) se puede ajustar.
+> Versión 0.4. Todo lo que tiene un número (presupuesto, puntos…) se puede ajustar.
 
 ## 1. La idea
 
@@ -16,8 +16,14 @@ jueguen esos futbolistas en sus partidos de verdad.
 - **Sin suplentes.** Si un jugador no juega, suma 0.
 - **Se pueden repetir jugadores entre amigos.** Tú y tu rival podéis llevar a
   Mbappé a la vez; dentro de tu 11, cada jugador solo una vez.
-- La alineación se **cierra cuando empieza el primer partido** de la jornada.
-  Si no haces alineación (o está incompleta), sumas 0.
+- Solo se pueden alinear jugadores de la **primera plantilla**: dorsales del
+  1 al 25 (los del filial llevan del 26 en adelante) o cualquiera que ya haya
+  jugado en Liga esta temporada.
+- Tu 11 se **guarda** y lo puedes cambiar y volver a guardar las veces que
+  quieras **hasta que empieza el primer partido** de la jornada. Entonces se
+  juega el último 11 guardado (y sigue guardado para la jornada siguiente).
+  Si nunca guardaste un 11, sumas 0.
+- En la repetición de la temporada, la jornada empieza al pulsar "Jugar jornada".
 - Se puede jugar **en directo** (empezando en la próxima jornada real) o
   **repetir la temporada** desde la jornada 1 con los partidos ya jugados.
 
@@ -115,17 +121,20 @@ Si el jugador no juega ni un minuto: **0 puntos**, sin nada más.
 
 Cada futbolista se muestra como una carta (ejemplo en `docs/carta/`):
 
-- Nombre, equipo, dorsal, posición, nacionalidad y precio.
+- Nombre, equipo, dorsal, posición, precio, las siglas del equipo debajo del
+  escudo y los puntos que lleva en la temporada debajo de la posición.
 - **Sin fotos reales ni escudos oficiales** (tienen derechos de autor y de
   imagen): un avatar dibujado genérico y un escudo inventado con los colores y
-  las siglas del club.
+  las siglas del club. El avatar no lleva tonos de piel (no tenemos datos del
+  aspecto de cada jugador): la cara va en los colores de la carta.
 - El color del borde según el precio (bronce, plata, oro y especial).
 
 ## 7. Álbum de cromos
 
 - Cada equipo de LaLiga tiene su página en el álbum con todos sus jugadores.
-- Cuando juegas una jornada, **los 11 jugadores que alineaste se desbloquean** en
-  tu álbum (si ya los tenías, no pasa nada).
+- Cuando **empieza** una jornada, **los 11 jugadores de tu 11 guardado se
+  desbloquean** en tu álbum (si ya los tenías, no pasa nada). Guardar el 11 no
+  da cromos.
 - Con **15 cromos de un equipo** ese equipo queda completo y ganas **+10 M** de
   presupuesto en todas las jornadas siguientes. Si un equipo tiene menos de 15
   jugadores en el juego, hay que tenerlos todos.
