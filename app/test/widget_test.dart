@@ -29,7 +29,7 @@ void main() {
   test('las alineaciones automáticas siempre son válidas', () {
     final azar = Random(1);
     for (var i = 0; i < 300; i++) {
-      final presupuesto = 120 + azar.nextInt(200);
+      final presupuesto = 100 + azar.nextInt(150);
       final once = alineacionAleatoria(presupuesto, azar);
       expect(erroresAlineacion(once, presupuesto), isEmpty, reason: '$once');
     }
@@ -51,7 +51,8 @@ void main() {
     expect(tabla.every((f) => f.jugados == 9), isTrue);
     expect(tabla.map((f) => f.puntosFantasyAFavor).reduce(max), greaterThan(0));
     final yo = tabla.firstWhere((f) => f.participante == Partida.yo);
-    expect(p.presupuesto(Partida.yo), 200 + yo.puntos * 5 + p.estadoAlbum(Partida.yo).millonesExtra);
+    expect(p.presupuesto(Partida.yo),
+        Partida.config.presupuestoInicial + yo.puntos * Partida.config.millonesPorPuntoLiga + p.estadoAlbum(Partida.yo).millonesExtra);
   });
 
   test('solo son alineables los de la primera plantilla', () {
@@ -126,6 +127,27 @@ void main() {
     await tester.tap(find.text('Jugar jornada'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Siguiente jornada'), findsOneWidget);
+
+    final historial = find.text('Resultados y alineaciones anteriores');
+    await tester.scrollUntilVisible(historial, 300);
+    tester
+        .widget<ButtonStyleButton>(
+            find.ancestor(of: historial, matching: find.byWidgetPredicate((w) => w is ButtonStyleButton)))
+        .onPressed!();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Jornada 1'), findsWidgets);
+    await tester.tap(find.byType(ListTile).first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Tu 11 ·'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Normas'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Todos empiezan con 100 M.'), 300);
+    expect(find.text('Todos empiezan con 100 M.'), findsOneWidget);
 
     await tester.tap(find.text('Álbum').last);
     await tester.pumpAndSettle();

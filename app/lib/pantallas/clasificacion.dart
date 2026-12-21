@@ -28,11 +28,12 @@ class PantallaClasificacion extends StatelessWidget {
           itemBuilder: (_) => const [PopupMenuItem(value: 'r', child: Text('Empezar liga nueva'))],
         ),
       ]),
-      const Padding(
-        padding: EdgeInsets.fromLTRB(4, 0, 4, 12),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
         child: Text('Liga con 9 amigos de prueba (eligen su 11 al azar) y puntos de los partidos reales. '
-            'Victoria 3, empate 1, derrota 0; cada punto da 5 M.',
-            style: TextStyle(color: Colors.white60)),
+            'Victoria ${Partida.config.puntosVictoria}, empate ${Partida.config.puntosEmpate}, '
+            'derrota ${Partida.config.puntosDerrota}; cada punto da ${Partida.config.millonesPorPuntoLiga} M.',
+            style: const TextStyle(color: Colors.white60)),
       ),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),

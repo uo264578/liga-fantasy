@@ -118,6 +118,13 @@ class Partida extends ChangeNotifier {
   int? puntosJugador(Jugador j) => cerrada ? puntosActuales.puntosDe(j) : null;
   DesglosePuntos? desgloseJugador(Jugador j) => puntosActuales.puntosPorJugador[j.id];
 
+  /// Lo mismo para cualquier jornada ya empezada (para el historial).
+  int? puntosJugadorEn(int n, Jugador j) => cerradas.containsKey(n) ? puntosDe(n).puntosDe(j) : null;
+  DesglosePuntos? desgloseEn(int n, Jugador j) => puntosDe(n).puntosPorJugador[j.id];
+
+  /// Jornadas ya empezadas, de la más reciente a la más antigua.
+  List<int> get jornadasJugadas => cerradas.keys.toList()..sort((a, b) => b.compareTo(a));
+
   List<Jugador> _ids(List<int> ids) => [for (final id in ids) ?jugadorPorId[id]];
 
   List<Jugador> get miAlineacion => [

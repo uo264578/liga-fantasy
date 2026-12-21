@@ -170,7 +170,7 @@ void main() {
       expect(tabla.every((f) => f.jugados == 0), isTrue);
     });
 
-    test('3 puntos por ganar, 1 por empatar y 5 M por punto', () {
+    test('3 puntos por ganar, 1 por empatar y 1 M por punto', () {
       const pj = Emparejamiento('Pedro', 'Jose');
       final resultados = [
         ResultadoEnfrentamiento(emparejamiento: pj, puntosLocal: 50, puntosVisitante: 40, pendiente: false),
@@ -184,8 +184,8 @@ void main() {
       expect(j.puntos, 4);
       // Empatados a puntos: desempata los puntos fantasy (Jose 115 > Pedro 100)
       expect(tabla.first.participante, 'Jose');
-      expect(presupuestoDe(p), 220);
-      expect(presupuestoDe(p, const ConfigLiga(millonesPorPuntoLiga: 1)), 204);
+      expect(presupuestoDe(p), 104);
+      expect(presupuestoDe(p, const ConfigLiga(presupuestoInicial: 200, millonesPorPuntoLiga: 5)), 220);
     });
   });
 
@@ -196,11 +196,11 @@ void main() {
       2: [for (var i = 101; i <= 110; i++) i], // equipo con solo 10
     };
 
-    test('15 cromos completan un equipo y dan 10 M', () {
+    test('15 cromos completan un equipo y dan 5 M', () {
       final e = reglas.estado({for (var i = 1; i <= 15; i++) i}, equipos);
       expect(e.conseguidosPorEquipo[1], 15);
       expect(e.equiposCompletos, {1});
-      expect(e.millonesExtra, 10);
+      expect(e.millonesExtra, 5);
     });
 
     test('con 14 todavía no', () {
@@ -212,16 +212,16 @@ void main() {
       expect(reglas.estado({for (var i = 101; i <= 110; i++) i}, equipos).equiposCompletos, {2});
     });
 
-    test('completar todos los equipos da 50 M más', () {
+    test('completar todos los equipos da 30 M más', () {
       final todos = {for (final l in equipos.values) ...l};
       final e = reglas.estado(todos, equipos);
       expect(e.albumCompleto, isTrue);
-      expect(e.millonesExtra, 10 + 10 + 50);
+      expect(e.millonesExtra, 5 + 5 + 30);
     });
 
     test('el álbum se suma al presupuesto', () {
       final fila = FilaClasificacion('Pedro')..puntos = 6;
-      expect(presupuestoDe(fila, const ConfigLiga(), 20), 200 + 30 + 20);
+      expect(presupuestoDe(fila, const ConfigLiga(), 20), 100 + 6 + 20);
     });
   });
 }

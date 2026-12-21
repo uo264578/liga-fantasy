@@ -3,8 +3,8 @@
 class ReglasAlbum {
   const ReglasAlbum({
     this.cromosPorEquipo = 15,
-    this.millonesPorEquipo = 10,
-    this.millonesAlbumCompleto = 50,
+    this.millonesPorEquipo = 5,
+    this.millonesAlbumCompleto = 30,
   });
 
   /// Cromos que hacen falta para completar un equipo. Si el equipo tiene

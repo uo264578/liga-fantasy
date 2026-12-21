@@ -101,7 +101,6 @@ class FilaJugador extends StatelessWidget {
   }
 }
 
-/// Ventana con la carta grande y, si hay, el desglose de puntos.
 const _dias = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 
 /// "sáb 20/12 21:00" en hora local.
@@ -111,6 +110,7 @@ String fechaCorta(DateTime f) {
   return '${_dias[l.weekday - 1]} ${l.day}/${l.month} ${dos(l.hour)}:${dos(l.minute)}';
 }
 
+/// Ventana con la carta grande y, si hay, el desglose de puntos.
 Future<void> verCarta(BuildContext context, Jugador j,
     {DesglosePuntos? desglose, bool jugo = true, bool pendiente = false}) {
   return showDialog(
@@ -148,3 +148,27 @@ Future<void> verCarta(BuildContext context, Jugador j,
     ),
   );
 }
+
+/// Cajita con los puntos de un jugador ("–" si su partido no ha terminado).
+class CajaPuntos extends StatelessWidget {
+  const CajaPuntos(this.valor, {super.key});
+  final int? valor;
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 44,
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: valor == null
+              ? Colors.white10
+              : valor! > 0
+                  ? colorVerde
+                  : valor! < 0
+                      ? colorRojo
+                      : Colors.white24,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(valor == null ? '–' : '$valor', style: titulo.copyWith(fontSize: 18)),
+      );
+}
+

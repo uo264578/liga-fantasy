@@ -1,6 +1,6 @@
 # Reglamento de Liga Fantasy
 
-> Versión 0.4. Todo lo que tiene un número (presupuesto, puntos…) se puede ajustar.
+> Versión 0.5. Todo lo que tiene un número (presupuesto, puntos…) se puede ajustar.
 
 ## 1. La idea
 
@@ -41,11 +41,10 @@ Eso da 7 formaciones: **3-4-3, 3-5-2, 4-3-3, 4-4-2, 4-5-1, 5-3-2 y 5-4-1**.
 
 ## 3. Presupuesto y precios
 
-- Todos empiezan con **200 millones**.
-- Por cada **punto de liga** conseguido (ver el apartado 5) se ganan **5 millones** más
-  para las jornadas siguientes, como mucho 15 M por jornada. Quien crea la liga
-  puede ponerlo a 1 M por punto para que esté más igualado.
-- Presupuesto de una jornada = 200 M + puntos de liga acumulados × 5 M + extra
+- Todos empiezan con **100 millones**.
+- Por cada **punto de liga** conseguido (ver el apartado 5) se gana **1 millón**
+  más para las jornadas siguientes (una victoria: +3 M).
+- Presupuesto de una jornada = 100 M + puntos de liga acumulados × 1 M + extra
   del álbum (apartado 7).
 - **Precios fijos.** Se calculan una vez con los puntos que lleva cada jugador
   en la temporada **y lo bueno que es su equipo** (puntos por partido en la
@@ -54,8 +53,9 @@ Eso da 7 formaciones: **3-4-3, 3-5-2, 4-3-3, 4-4-2, 4-5-1, 5-3-2 y 5-4-1**.
   vale unas 5-6 veces más que uno del colista.
 - El de más valor cuesta 100 M y quien no ha jugado, 3 M. La curva deja muy
   pocos jugadores caros y muchos baratos (ahora: 4 de 50 M o más, 16 de 25 M o
-  más y la mitad a 4 M o menos), así que con 200 M hay que combinar una o dos
-  estrellas con jugadores de equipos más flojos.
+  más y la mitad a 4 M o menos), así que hay que combinar una o dos
+  estrellas con jugadores de equipos más flojos (con 100 M, una sola estrella
+  ya se lleva casi todo).
 - Los jugadores que lleguen después (fichajes) reciben su precio al aparecer.
 
 ## 4. Puntos de cada futbolista
@@ -142,10 +142,10 @@ Cada futbolista se muestra como una carta (ejemplo en `docs/carta/`):
 - Cuando **empieza** una jornada, **los 11 jugadores de tu 11 guardado se
   desbloquean** en tu álbum (si ya los tenías, no pasa nada). Guardar el 11 no
   da cromos.
-- Con **15 cromos de un equipo** ese equipo queda completo y ganas **+10 M** de
+- Con **15 cromos de un equipo** ese equipo queda completo y ganas **+5 M** de
   presupuesto en todas las jornadas siguientes. Si un equipo tiene menos de 15
   jugadores en el juego, hay que tenerlos todos.
-- Si completas **todos los equipos**: **+50 M** más.
+- Si completas **todos los equipos**: **+30 M** más.
 - Así compensa ir variando de jugadores en vez de poner siempre los mismos.
 
 ## 8. Pendiente de decidir

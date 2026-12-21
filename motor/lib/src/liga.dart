@@ -5,8 +5,8 @@ import 'puntuacion.dart';
 /// Ajustes que elige quien crea la liga.
 class ConfigLiga {
   const ConfigLiga({
-    this.presupuestoInicial = 200,
-    this.millonesPorPuntoLiga = 5,
+    this.presupuestoInicial = 100,
+    this.millonesPorPuntoLiga = 1,
     this.puntosVictoria = 3,
     this.puntosEmpate = 1,
     this.puntosDerrota = 0,

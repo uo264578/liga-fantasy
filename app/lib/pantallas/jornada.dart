@@ -6,6 +6,7 @@ import '../datos/laliga.dart';
 import '../estado/partida.dart';
 import '../main.dart';
 import 'comun.dart';
+import 'historial.dart';
 
 class PantallaJornada extends StatefulWidget {
   const PantallaJornada(this.partida, {super.key, required this.irAAlineacion});
@@ -125,6 +126,16 @@ class _PantallaJornadaState extends State<PantallaJornada> {
           child: Text('Datos: ESPN · actualizados ${fechaCorta(datosLiga.generado)}',
               textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Colors.white38)),
         ),
+        if (p.jornadasJugadas.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: OutlinedButton.icon(
+              onPressed: () =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PantallaHistorial(p))),
+              icon: const Icon(Icons.history),
+              label: const Text('Resultados y alineaciones anteriores'),
+            ),
+          ),
         if (p.cerrada) ...[
           if (p.nuevosCromos.isNotEmpty) _NovedadesAlbum(p),
           _Titulo('Tu 11'),
@@ -133,8 +144,16 @@ class _PantallaJornadaState extends State<PantallaJornada> {
           ..._puntosDe(context, p, p.rival),
         ],
         _Titulo(p.cerrada ? 'Resto de enfrentamientos' : 'Enfrentamientos de la jornada'),
-        for (final e in p.jornadaActual.emparejamientos)
-          if (!e.incluye(Partida.yo)) _FilaEnfrentamiento(p, e),
+        if (p.cerrada)
+          for (final r in p.resultadosDe(p.jornada))
+            if (!r.emparejamiento.incluye(Partida.yo))
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: EnfrentamientoDesplegable(p, p.jornada, r),
+              ),
+        if (!p.cerrada)
+          for (final e in p.jornadaActual.emparejamientos)
+            if (!e.incluye(Partida.yo)) _FilaEnfrentamiento(p, e),
         _Titulo('Partidos de LaLiga · jornada ${p.jornadaLaLiga}'),
         for (final r in partidos) _FilaPartido(r),
       ]),
@@ -156,7 +175,7 @@ class _PantallaJornadaState extends State<PantallaJornada> {
             final d = p.desgloseJugador(j);
             verCarta(context, j, desglose: d, jugo: d != null, pendiente: p.puntosJugador(j) == null);
           },
-          derecha: _Puntos(p.puntosJugador(j)),
+          derecha: CajaPuntos(p.puntosJugador(j)),
         ),
     ];
   }
@@ -219,28 +238,6 @@ class _Titulo extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
         child: Text(texto, style: titulo.copyWith(fontSize: 20, color: colorOro)),
-      );
-}
-
-class _Puntos extends StatelessWidget {
-  const _Puntos(this.valor);
-  final int? valor;
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 44,
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: valor == null
-              ? Colors.white10
-              : valor! > 0
-                  ? colorVerde
-                  : valor! < 0
-                      ? colorRojo
-                      : Colors.white24,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(valor == null ? '–' : '$valor', style: titulo.copyWith(fontSize: 18)),
       );
 }
 
