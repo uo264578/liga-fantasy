@@ -36,27 +36,35 @@ jobs:
           name: liga-fantasy-apk
           path: app/build/app/outputs/flutter-apk/app-release.apk
 
-  # Publica la web y las reglas en Firebase en cada cambio. Solo se ejecuta
-  # cuando el repositorio tiene la variable FIREBASE_PROJECT_ID y el secreto
-  # FIREBASE_SERVICE_ACCOUNT (ver docs/online.md).
+  # Publica la web y las reglas en Firebase (proyecto de .firebaserc) en cada
+  # cambio. Necesita el secreto FIREBASE_SERVICE_ACCOUNT (ver docs/online.md);
+  # sin él, este paso se salta.
   web:
     needs: apk
-    if: ${{ vars.FIREBASE_PROJECT_ID != '' }}
     runs-on: ubuntu-latest
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
     steps:
+      - name: Comprobar el permiso para publicar
+        id: permiso
+        run: |
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then echo "hay=si" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Falta el secreto FIREBASE_SERVICE_ACCOUNT: no se publica la web"; fi
       - uses: actions/checkout@v4
+        if: steps.permiso.outputs.hay == 'si'
       - uses: subosito/flutter-action@v2
+        if: steps.permiso.outputs.hay == 'si'
         with:
           channel: stable
           cache: true
       - name: Construir la web
+        if: steps.permiso.outputs.hay == 'si'
         working-directory: app
         run: flutter pub get && flutter build web --release --no-web-resources-cdn
       - name: Publicar en Firebase Hosting (y las reglas de Firestore)
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        if: steps.permiso.outputs.hay == 'si'
         run: |
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/cuenta.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/cuenta.json"
-          npx -y firebase-tools@13.29.1 deploy --only hosting,firestore:rules \
-            --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive
+          npx -y firebase-tools@13.29.1 deploy --only hosting,firestore:rules --non-interactive
+          rm -f "$RUNNER_TEMP/cuenta.json"

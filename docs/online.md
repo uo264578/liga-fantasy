@@ -71,11 +71,9 @@ inicio* y se abre como una app. GitHub Actions la publica sola en cada cambio
 2. Pulsa la cuenta creada → pestaña *Claves* → *Agregar clave → Crear clave
    nueva → JSON*. Se descarga un archivo `.json`. **Este sí es secreto**: no
    lo subas al repositorio ni lo pegues en ningún chat.
-3. En GitHub, en el repositorio: *Settings → Secrets and variables → Actions*:
-   - pestaña *Secrets* → **New repository secret**: nombre
-     `FIREBASE_SERVICE_ACCOUNT`, valor: todo el contenido del `.json`.
-   - pestaña *Variables* → **New repository variable**: nombre
-     `FIREBASE_PROJECT_ID`, valor: el ID del proyecto (el del paso 5).
+3. En GitHub, en el repositorio: *Settings → Secrets and variables → Actions*
+   → **New repository secret**: nombre `FIREBASE_SERVICE_ACCOUNT`, valor: todo
+   el contenido del `.json`. (El ID del proyecto ya está en `.firebaserc`.)
 4. En *Actions*, vuelve a ejecutar el último “Pruebas, APK y web” (o sube
    cualquier cambio). Cuando termine el paso *web*, la tienes en
    `https://TU-PROYECTO.web.app`. Después de esto ya puedes borrar el `.json`
