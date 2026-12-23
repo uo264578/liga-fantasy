@@ -10,8 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 //
 // También se pueden pasar al ejecutar:
 //   flutter run --dart-define=FIREBASE_API_KEY=... --dart-define=FIREBASE_PROJECT_ID=...
-const _apiKey = ''; // ← pega aquí la "Clave de API web"
-const _projectId = ''; // ← y aquí el "ID del proyecto"
+const _apiKey = 'AIzaSyBPe4pURHXBman1v7PU0NRLcVVhFycSD_Q'; // ← pega aquí la "Clave de API web"
+const _projectId = 'ligafantasy-42e30'; // ← y aquí el "ID del proyecto"
 
 const firebaseApiKey = String.fromEnvironment('FIREBASE_API_KEY', defaultValue: _apiKey);
 const firebaseProjectId = String.fromEnvironment('FIREBASE_PROJECT_ID', defaultValue: _projectId);
