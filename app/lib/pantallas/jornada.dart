@@ -127,7 +127,7 @@ class _PantallaJornadaState extends State<PantallaJornada> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: Text('Datos: ESPN · actualizados ${fechaCorta(datosLiga.generado)}',
+          child: Text('Datos actualizados ${fechaCorta(datosLiga.generado)}',
               textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Colors.white38)),
         ),
         if (p.jornadasJugadas.isNotEmpty)

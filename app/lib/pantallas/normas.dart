@@ -93,7 +93,7 @@ class PantallaNormas extends StatelessWidget {
         'Si completas todos los equipos: +${album.millonesAlbumCompleto} M más.',
       ]),
       _Seccion('Datos', Icons.cloud_download, [
-        'Plantillas, partidos y estadísticas de la temporada actual de LaLiga, sacados de ESPN. '
+        'Plantillas, partidos y estadísticas reales de la temporada actual. '
             'Con la app abierta se actualizan solos: cada 2 minutos si hay partidos jugándose y cada hora si no.',
         'Durante un partido ves los puntos provisionales (con borde rojo). Cuentan cuando termina.',
         'Las cartas usan dibujos genéricos y escudos inventados, no fotos ni escudos oficiales.',

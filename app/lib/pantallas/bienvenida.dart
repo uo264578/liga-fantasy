@@ -89,7 +89,7 @@ class Bienvenida extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Los jugadores, partidos y estadísticas son reales (fuente: ESPN). '
+            'Los jugadores, partidos y estadísticas son reales. '
             'La nota de cada jugador la calcula el juego con sus estadísticas.',
             style: TextStyle(color: Colors.white38, fontSize: 12),
           ),
