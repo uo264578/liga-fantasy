@@ -86,6 +86,15 @@ void main() {
     final posiciones = {10: Posicion.portero, 11: Posicion.defensa, 12: Posicion.delantero, 20: Posicion.portero};
     final stats = {for (final s in estadisticasDeResumen(resumen, partido, posiciones)) s.jugadorId: s};
 
+    test('en juego: los que siguen en el campo llevan hasta el minuto actual', () {
+      final vivo = {
+        for (final s in estadisticasDeResumen(resumen, partido, posiciones, minutoActual: 75)) s.jugadorId: s
+      };
+      expect(vivo[10]!.minutos, 75);
+      expect(vivo[12]!.minutos, 70, reason: 'lo cambiaron en el 70');
+      expect(vivo[13]!.minutos, 5);
+    });
+
     test('solo cuentan los que jugaron, con sus minutos', () {
       expect(stats.keys.toSet(), {10, 11, 12, 13, 20, 21, 22});
       expect(stats[10]!.minutos, 90);
@@ -208,6 +217,106 @@ void main() {
       expect(p.puntosDe(datos.jugadorPorId[7]!), 2 + 4 + 3);
       expect(p.puntosDe(datos.jugadorPorId[8]!), isNull);
       expect(datos.jornadaTerminada(1), isTrue);
+    });
+  });
+
+  group('En directo', () {
+    const equipos = [
+      EquipoLiga(id: 1, nombre: 'Uno', siglas: 'UNO'),
+      EquipoLiga(id: 2, nombre: 'Dos', siglas: 'DOS'),
+    ];
+    const jugadores = [
+      Jugador(id: 10, nombre: 'Portero', equipoId: 1, equipo: 'Uno', posicion: Posicion.portero, precio: 5, dorsal: 1),
+      Jugador(id: 12, nombre: 'Nueve', equipoId: 1, equipo: 'Uno', posicion: Posicion.delantero, precio: 9, dorsal: 9),
+      Jugador(id: 20, nombre: 'Otro', equipoId: 2, equipo: 'Dos', posicion: Posicion.portero, precio: 5, dorsal: 1),
+    ];
+    final ahora = DateTime.utc(2027, 1, 2, 13, 40);
+    final inicio = DateTime.utc(2027, 1, 2, 13);
+    final anterior = DatosLiga(
+      temporada: '2026-27',
+      generado: ahora.subtract(const Duration(hours: 1)),
+      plantillas: ahora.subtract(const Duration(hours: 2)),
+      equipos: equipos,
+      jugadores: jugadores,
+      jornadas: [
+        [PartidoLiga(id: 500, fecha: inicio, localId: 1, visitanteId: 2, estado: EstadoPartidoReal.porJugar)],
+      ],
+      estadisticas: const {},
+    );
+
+    Map<String, dynamic> evento(String estado, int segundos, int gl, int gv) => {
+          'id': '500',
+          'date': '2027-01-02T13:00Z',
+          'status': {
+            'clock': segundos,
+            'type': {'name': estado == 'in' ? 'STATUS_FIRST_HALF' : 'STATUS_FULL_TIME', 'state': estado, 'completed': estado == 'post'},
+          },
+          'competitions': [
+            {
+              'competitors': [
+                {'homeAway': 'home', 'score': '$gl', 'team': {'id': '1'}},
+                {'homeAway': 'away', 'score': '$gv', 'team': {'id': '2'}},
+              ],
+            },
+          ],
+        };
+    final resumen = {
+      'rosters': [
+        {
+          'team': {'id': '1'},
+          'roster': [_jugador(10, 'G'), _jugador(12, 'F', stats: {'totalGoals': 1})],
+        },
+        {
+          'team': {'id': '2'},
+          'roster': [_jugador(20, 'G')],
+        },
+      ],
+      'keyEvents': [],
+    };
+
+    Future<(DatosLiga, List<Uri>)> actualizar(DatosLiga d, Map<String, dynamic> ev) async {
+      final pedidas = <Uri>[];
+      final nuevos = await actualizarDesdeEspn((uri) async {
+        pedidas.add(uri);
+        if (uri.path.endsWith('/scoreboard')) return jsonEncode({'events': [ev]});
+        if (uri.path.endsWith('/summary')) return jsonEncode(resumen);
+        throw StateError('no se esperaba $uri');
+      }, anterior: d, ligero: true, ahora: ahora);
+      return (nuevos, pedidas);
+    }
+
+    test('modo ligero: solo pide los días con partidos y guarda puntos provisionales', () async {
+      final (datos, pedidas) = await actualizar(anterior, evento('in', 40 * 60, 1, 0));
+      expect(pedidas.where((u) => u.path.endsWith('/scoreboard')).map((u) => u.queryParameters['dates']).toSet(),
+          {'20270102', '20270101'});
+      expect(pedidas.any((u) => u.path.contains('roster') || u.path.endsWith('/teams')), isFalse);
+      expect(datos.jornadas[0][0].estado, EstadoPartidoReal.enJuego);
+      expect(datos.jornadas[0][0].minuto, 40);
+      expect(datos.estadisticas, isEmpty);
+      expect(datos.enVivo[500]!.firstWhere((s) => s.jugadorId == 10).minutos, 40);
+
+      final puntos = datos.puntosDeJornada(1);
+      final nueve = jugadores[1];
+      expect(puntos.puntosDe(nueve), isNull, reason: 'todavía no es definitivo');
+      expect(puntos.puntosAhoraDe(nueve), greaterThanOrEqualTo(4));
+      expect(puntos.enJuego(nueve), isTrue);
+
+      // El marcador del duelo va con los provisionales y sigue pendiente.
+      final r = resolverEnfrentamiento(const Emparejamiento('A', 'B'), {
+        'A': [nueve],
+        'B': [jugadores[2]],
+      }, puntos);
+      expect(r.pendiente, isTrue);
+      expect(r.puntosLocal, puntos.puntosAhoraDe(nueve));
+
+      // Al terminar, pasan a definitivos.
+      final (fin, _) = await actualizar(datos, evento('post', 90 * 60, 1, 0));
+      expect(fin.enVivo, isEmpty);
+      expect(fin.estadisticas.containsKey(500), isTrue);
+      expect(fin.puntosDeJornada(1).puntosDe(nueve), isNotNull);
+      final copia = DatosLiga.fromJson(jsonDecode(jsonEncode(datos.toJson())) as Map<String, dynamic>);
+      expect(copia.enVivo.keys, [500]);
+      expect(copia.plantillas, anterior.plantillas);
     });
   });
 }

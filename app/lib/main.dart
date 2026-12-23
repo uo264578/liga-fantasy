@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'datos/auto.dart';
 import 'datos/laliga.dart';
 import 'estado/partida.dart';
 import 'online/config.dart';
@@ -17,6 +18,8 @@ Future<void> main() async {
   final partida = Partida(servidor: await crearServidor());
   await partida.cargar();
   runApp(LigaFantasyApp(partida));
+  // Resultados y puntos al momento mientras la app está abierta.
+  ActualizadorAuto(partida).empezar();
 }
 
 const colorFondo = Color(0xFF111827);

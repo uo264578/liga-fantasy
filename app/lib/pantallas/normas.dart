@@ -94,7 +94,8 @@ class PantallaNormas extends StatelessWidget {
       ]),
       _Seccion('Datos', Icons.cloud_download, [
         'Plantillas, partidos y estadísticas de la temporada actual de LaLiga, sacados de ESPN. '
-            'Puedes actualizarlos desde la pestaña Jornada.',
+            'Con la app abierta se actualizan solos: cada 2 minutos si hay partidos jugándose y cada hora si no.',
+        'Durante un partido ves los puntos provisionales (con borde rojo). Cuentan cuando termina.',
         'Las cartas usan dibujos genéricos y escudos inventados, no fotos ni escudos oficiales.',
       ]),
     ]);

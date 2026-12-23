@@ -177,9 +177,10 @@ class _PantallaJornadaState extends State<PantallaJornada> {
           j,
           onTap: () {
             final d = p.desgloseJugador(j);
-            verCarta(context, j, desglose: d, jugo: d != null, pendiente: p.puntosJugador(j) == null);
+            verCarta(context, j,
+                desglose: d, jugo: d != null, pendiente: p.puntosJugador(j) == null, enJuego: p.enJuego(j));
           },
-          derecha: CajaPuntos(p.puntosJugador(j)),
+          derecha: CajaPuntos(p.puntosJugador(j), enJuego: p.enJuego(j)),
         ),
     ];
   }
@@ -210,7 +211,8 @@ class _FilaPartido extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = partido;
     final centro = switch (r.estado) {
-      EstadoPartidoReal.terminado || EstadoPartidoReal.enJuego => '${r.golesLocal} - ${r.golesVisitante}',
+      EstadoPartidoReal.terminado => '${r.golesLocal} - ${r.golesVisitante}',
+      EstadoPartidoReal.enJuego => '${r.golesLocal} - ${r.golesVisitante}\n● ${r.minuto ?? ''}\'',
       EstadoPartidoReal.aplazado => 'Aplazado',
       EstadoPartidoReal.porJugar => fechaCorta(r.fecha),
     };
@@ -227,7 +229,7 @@ class _FilaPartido extends StatelessWidget {
                   ? titulo.copyWith(fontSize: 17)
                   : TextStyle(
                       fontSize: 12,
-                      color: r.estado == EstadoPartidoReal.enJuego ? colorVerde : Colors.white60)),
+                      color: r.estado == EstadoPartidoReal.enJuego ? colorVivo : Colors.white60)),
         ),
         Expanded(child: Text(equipoPorId[r.visitanteId]?.nombre ?? '?')),
       ]),

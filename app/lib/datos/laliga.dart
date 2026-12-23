@@ -43,7 +43,9 @@ Future<void> cargarDatosLiga() async {
 
 /// Descarga de ESPN lo nuevo (resultados y estadísticas de los partidos
 /// terminados) y lo guarda en el móvil.
-Future<void> actualizarDatosLiga({void Function(String)? progreso}) async {
+///
+/// [ligero]: solo los partidos de hoy (para actualizar cada pocos minutos).
+Future<void> actualizarDatosLiga({void Function(String)? progreso, bool ligero = false}) async {
   final cliente = http.Client();
   try {
     final nuevos = await actualizarDesdeEspn(
@@ -53,6 +55,7 @@ Future<void> actualizarDatosLiga({void Function(String)? progreso}) async {
         return utf8.decode(r.bodyBytes);
       },
       anterior: datosLiga.temporada.isEmpty ? null : datosLiga,
+      ligero: ligero,
       progreso: progreso,
     );
     usarDatos(nuevos);

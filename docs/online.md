@@ -16,6 +16,14 @@ mismos datos de LaLiga, así que a todos les sale lo mismo.
    nadie puede ver el 11 de los demás (lo impide el servidor, no solo la app).
 6. Un 11 que no cumple las normas o no cabe en el presupuesto de ese jugador
    suma 0.
+7. Mientras la app está abierta, se actualiza sola: cada 2 minutos si hay
+   partidos jugándose y cada hora si no. Durante un partido se ven los puntos
+   **provisionales** (con borde rojo) y el marcador del duelo va con ellos; al
+   terminar el partido pasan a definitivos. Al acabar la jornada real se pasa
+   sola a la siguiente.
+
+Se juega desde la **APK de Android**, la **app de Windows** o el **navegador**
+(móvil u ordenador, también iPhone): todos en la misma liga.
 
 ## Configurar Firebase (una sola vez, unos 10 minutos)
 
@@ -50,6 +58,37 @@ para una liga de amigos: 50.000 lecturas y 20.000 escrituras al día.
 7. Vuelve a ejecutar la app (F5) o descarga la APK nueva de GitHub Actions.
    En la Bienvenida, **Liga online con amigos** ya funcionará.
 
+## Publicar la web (Firebase Hosting, gratis)
+
+Así tus amigos juegan con un enlace, sin instalar nada:
+`https://TU-PROYECTO.web.app`. En el móvil pueden usar *Añadir a pantalla de
+inicio* y se abre como una app. GitHub Actions la publica sola en cada cambio
+(y también las reglas de Firestore). Hay que darle permiso una vez:
+
+1. En <https://console.cloud.google.com/iam-admin/serviceaccounts> elige tu
+   proyecto de Firebase → **Crear cuenta de servicio**. Nombre: `github`.
+   Rol: **Administrador de Firebase** → *Listo*.
+2. Pulsa la cuenta creada → pestaña *Claves* → *Agregar clave → Crear clave
+   nueva → JSON*. Se descarga un archivo `.json`. **Este sí es secreto**: no
+   lo subas al repositorio ni lo pegues en ningún chat.
+3. En GitHub, en el repositorio: *Settings → Secrets and variables → Actions*:
+   - pestaña *Secrets* → **New repository secret**: nombre
+     `FIREBASE_SERVICE_ACCOUNT`, valor: todo el contenido del `.json`.
+   - pestaña *Variables* → **New repository variable**: nombre
+     `FIREBASE_PROJECT_ID`, valor: el ID del proyecto (el del paso 5).
+4. En *Actions*, vuelve a ejecutar el último “Pruebas, APK y web” (o sube
+   cualquier cambio). Cuando termine el paso *web*, la tienes en
+   `https://TU-PROYECTO.web.app`. Después de esto ya puedes borrar el `.json`
+   de tu ordenador.
+
+Si prefieres hacerlo a mano con [Firebase CLI](https://firebase.google.com/docs/cli),
+desde la carpeta del repositorio:
+
+```bash
+cd app && flutter build web --release --no-web-resources-cdn && cd ..
+firebase deploy --only hosting,firestore:rules --project TU-PROYECTO
+```
+
 ## Probar sin Firebase (emuladores)
 
 Con [Firebase CLI](https://firebase.google.com/docs/cli) y Java instalados:
@@ -68,6 +107,12 @@ Las pruebas de las reglas están en `motor/test/firebase_test.dart` y GitHub
 Actions las pasa en cada cambio.
 
 ## Limitaciones de esta primera versión
+
+- Los puntos se actualizan solos solo con la app abierta (o al volver a
+  ella). Avisar con notificaciones con la app cerrada necesitaría un servidor
+  que trabaje solo (en Firebase, el plan Blaze).
+- Los puntos en directo son provisionales: la nota y la portería a cero se
+  cierran cuando termina el partido.
 
 - La identidad va con el móvil (usuario anónimo). Si desinstalas la app o
   borras sus datos, entras como alguien nuevo y no puedes recuperar tu sitio

@@ -1,4 +1,4 @@
-name: Pruebas y APK
+name: Pruebas, APK y web
 
 on:
   push:
@@ -35,3 +35,28 @@ jobs:
         with:
           name: liga-fantasy-apk
           path: app/build/app/outputs/flutter-apk/app-release.apk
+
+  # Publica la web y las reglas en Firebase en cada cambio. Solo se ejecuta
+  # cuando el repositorio tiene la variable FIREBASE_PROJECT_ID y el secreto
+  # FIREBASE_SERVICE_ACCOUNT (ver docs/online.md).
+  web:
+    needs: apk
+    if: ${{ vars.FIREBASE_PROJECT_ID != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Construir la web
+        working-directory: app
+        run: flutter pub get && flutter build web --release --no-web-resources-cdn
+      - name: Publicar en Firebase Hosting (y las reglas de Firestore)
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/cuenta.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/cuenta.json"
+          npx -y firebase-tools@13.29.1 deploy --only hosting,firestore:rules \
+            --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive

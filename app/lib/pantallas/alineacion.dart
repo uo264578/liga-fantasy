@@ -215,7 +215,8 @@ class _Hueco extends StatelessWidget {
   void _opciones(BuildContext context, Jugador j) {
     if (partida.cerrada) {
       final d = partida.desgloseJugador(j);
-      verCarta(context, j, desglose: d, jugo: d != null, pendiente: partida.puntosJugador(j) == null);
+      verCarta(context, j,
+          desglose: d, jugo: d != null, pendiente: partida.puntosJugador(j) == null, enJuego: partida.enJuego(j));
       return;
     }
     showModalBottomSheet(

@@ -75,6 +75,9 @@ PartidoLiga partidoDeEspn(Map<String, dynamic> evento) {
     estado: estado,
     golesLocal: conMarcador ? _int(lado('home')['score']) : null,
     golesVisitante: conMarcador ? _int(lado('away')['score']) : null,
+    minuto: estado == EstadoPartidoReal.enJuego
+        ? max(1, (((evento['status'] ?? c['status'])['clock'] as num? ?? 0) / 60).ceil())
+        : null,
   );
 }
 
@@ -179,8 +182,11 @@ double notaPropia({
 List<EstadisticasPartido> estadisticasDeResumen(
   Map<String, dynamic> resumen,
   PartidoLiga partido,
-  Map<int, Posicion> posiciones,
-) {
+  Map<int, Posicion> posiciones, {
+  int? minutoActual,
+}) {
+  // Si el partido está en juego, los que siguen en el campo llevan hasta ahora.
+  final fin = minutoActual == null ? 90 : min(90, max(1, minutoActual));
   int minuto(Map<String, dynamic> evento) =>
       min(90, max(1, ((evento['clock']?['value'] as num? ?? 0) / 60).round()));
   List<int> participantes(Map<String, dynamic> e) => [
@@ -216,7 +222,7 @@ List<EstadisticasPartido> estadisticasDeResumen(
       final suplenteQueEntra = p['subbedIn'] == true;
       if (!titular && !suplenteQueEntra) continue;
       final desde = titular ? 0 : (entra[id] ?? 60);
-      final hasta = sale[id] ?? expulsado[id] ?? 90;
+      final hasta = sale[id] ?? expulsado[id] ?? fin;
       final minutos = max(1, hasta - desde);
       final stats = {
         for (final s in (p['stats'] as List? ?? const []).cast<Map<String, dynamic>>())
@@ -342,12 +348,20 @@ Map<int, int> calcularPrecios(
 /// Con [anterior], solo descarga los partidos terminados nuevos y mantiene
 /// los precios que ya había (los precios son fijos), salvo con
 /// [recalcularPrecios].
+///
+/// Con [ligero] (para actualizar cada pocos minutos en día de partido) no
+/// vuelve a bajar equipos, plantillas ni el calendario entero si las
+/// plantillas tienen menos de un día: solo los días con partidos recientes o
+/// en juego. Los partidos en juego se guardan como provisionales ([DatosLiga.enVivo]).
 Future<DatosLiga> actualizarDesdeEspn(
   Descargar descargar, {
   DatosLiga? anterior,
   bool recalcularPrecios = false,
+  bool ligero = false,
+  DateTime? ahora,
   void Function(String)? progreso,
 }) async {
+  final momento = (ahora ?? DateTime.now()).toUtc();
   Future<Map<String, dynamic>> pedir(String ruta, [Map<String, String>? q]) async {
     final uri = Uri.parse('$baseEspn$ruta').replace(queryParameters: q);
     final json = jsonDecode(await descargar(uri)) as Map<String, dynamic>;
@@ -358,65 +372,126 @@ Future<DatosLiga> actualizarDesdeEspn(
     return json;
   }
 
-  progreso?.call('Equipos');
-  final equipos = equiposDeEspn(await pedir('/teams'));
-  final hoy = await pedir('/scoreboard');
-  final temporada = hoy['season'] as Map<String, dynamic>;
-  final tipo = temporada['type'];
-  final anio = _int(temporada['year']);
+  final rapido = ligero &&
+      anterior != null &&
+      !recalcularPrecios &&
+      momento.difference(anterior.plantillas).inHours < 24;
 
-  progreso?.call('Calendario');
-  final eventos = <int, Map<String, dynamic>>{};
-  for (final a in [anio, anio + 1]) {
-    final r = await pedir('/scoreboard', {'dates': '$a', 'limit': '500'});
-    for (final e in (r['events'] as List? ?? const []).cast<Map<String, dynamic>>()) {
-      if (e['season']?['type'] == tipo) eventos[_int(e['id'])] = e;
+  late List<EquipoLiga> equipos;
+  late List<List<PartidoLiga>> jornadas;
+  late List<Jugador> jugadores;
+  late String temporadaTexto;
+
+  if (rapido) {
+    equipos = anterior.equipos;
+    jugadores = anterior.jugadores;
+    temporadaTexto = anterior.temporada;
+    // Partidos que interesan: los que ya deberían haber empezado y no tienen
+    // estadísticas definitivas (de la última semana).
+    final pendientes = [
+      for (final j in anterior.jornadas)
+        for (final p in j)
+          if (!anterior.estadisticas.containsKey(p.id) &&
+              p.estado != EstadoPartidoReal.aplazado &&
+              p.fecha.isBefore(momento.add(const Duration(minutes: 15))) &&
+              p.fecha.isAfter(momento.subtract(const Duration(days: 7))))
+            p,
+    ];
+    String dia(DateTime d) =>
+        '${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}';
+    // ESPN agrupa los días con su hora (EE. UU.): se pide también el día anterior.
+    final dias = <String>{
+      for (final p in pendientes) ...[dia(p.fecha.toUtc()), dia(p.fecha.toUtc().subtract(const Duration(days: 1)))],
+    };
+    final nuevos = <int, PartidoLiga>{};
+    for (final (i, d) in dias.indexed) {
+      progreso?.call('Resultados ${i + 1}/${dias.length}');
+      final r = await pedir('/scoreboard', {'dates': d});
+      for (final e in (r['events'] as List? ?? const []).cast<Map<String, dynamic>>()) {
+        final p = partidoDeEspn(e);
+        nuevos[p.id] = p;
+      }
     }
-  }
-  final jornadas = agruparEnJornadas([for (final e in eventos.values) partidoDeEspn(e)], equiposEnLiga: equipos.length);
+    jornadas = [
+      for (final j in anterior.jornadas) [for (final p in j) nuevos[p.id] ?? p],
+    ];
+  } else {
+    progreso?.call('Equipos');
+    equipos = equiposDeEspn(await pedir('/teams'));
+    final hoy = await pedir('/scoreboard');
+    final temporada = hoy['season'] as Map<String, dynamic>;
+    final tipo = temporada['type'];
+    final anio = _int(temporada['year']);
+    temporadaTexto = '$anio-${(anio + 1) % 100}';
 
-  final jugadores = <Jugador>[];
-  for (final (i, e) in equipos.indexed) {
-    progreso?.call('Plantillas ${i + 1}/${equipos.length}');
-    jugadores.addAll(plantillaDeEspn(await pedir('/teams/${e.id}/roster'), e));
+    progreso?.call('Calendario');
+    final eventos = <int, Map<String, dynamic>>{};
+    for (final a in [anio, anio + 1]) {
+      final r = await pedir('/scoreboard', {'dates': '$a', 'limit': '500'});
+      for (final e in (r['events'] as List? ?? const []).cast<Map<String, dynamic>>()) {
+        if (e['season']?['type'] == tipo) eventos[_int(e['id'])] = e;
+      }
+    }
+    jornadas = agruparEnJornadas([for (final e in eventos.values) partidoDeEspn(e)], equiposEnLiga: equipos.length);
+
+    jugadores = <Jugador>[];
+    for (final (i, e) in equipos.indexed) {
+      progreso?.call('Plantillas ${i + 1}/${equipos.length}');
+      jugadores.addAll(plantillaDeEspn(await pedir('/teams/${e.id}/roster'), e));
+    }
   }
   final posiciones = {for (final j in jugadores) j.id: j.posicion};
 
   final estadisticas = <int, List<EstadisticasPartido>>{...?anterior?.estadisticas};
-  final terminados = [
+  final enVivo = <int, List<EstadisticasPartido>>{};
+  final aBajar = [
     for (final j in jornadas)
       for (final p in j)
-        if (p.estado == EstadoPartidoReal.terminado && !estadisticas.containsKey(p.id)) p,
+        if ((p.estado == EstadoPartidoReal.terminado && !estadisticas.containsKey(p.id)) ||
+            p.estado == EstadoPartidoReal.enJuego)
+          p,
   ];
-  for (final (i, p) in terminados.indexed) {
-    progreso?.call('Partidos ${i + 1}/${terminados.length}');
-    estadisticas[p.id] = estadisticasDeResumen(await pedir('/summary', {'event': '${p.id}'}), p, posiciones);
+  for (final (i, p) in aBajar.indexed) {
+    progreso?.call('Partidos ${i + 1}/${aBajar.length}');
+    final resumen = await pedir('/summary', {'event': '${p.id}'});
+    if (p.estado == EstadoPartidoReal.terminado) {
+      estadisticas[p.id] = estadisticasDeResumen(resumen, p, posiciones);
+    } else {
+      enVivo[p.id] = estadisticasDeResumen(resumen, p, posiciones, minutoActual: p.minuto);
+    }
   }
 
-  final calculados = calcularPrecios(jugadores, estadisticas, fuerza: fuerzaEquipos(jornadas.expand((j) => j)));
-  final previos = {
-    if (!recalcularPrecios)
-      for (final j in anterior?.jugadores ?? const <Jugador>[]) j.id: j.precio,
-  };
-  final conPrecio = [
-    for (final j in jugadores)
-      Jugador(
-        id: j.id,
-        nombre: j.nombre,
-        equipoId: j.equipoId,
-        equipo: j.equipo,
-        posicion: j.posicion,
-        precio: previos[j.id] ?? calculados[j.id]!,
-        dorsal: j.dorsal,
-      ),
-  ];
+  final List<Jugador> conPrecio;
+  if (rapido) {
+    conPrecio = jugadores;
+  } else {
+    final calculados = calcularPrecios(jugadores, estadisticas, fuerza: fuerzaEquipos(jornadas.expand((j) => j)));
+    final previos = {
+      if (!recalcularPrecios)
+        for (final j in anterior?.jugadores ?? const <Jugador>[]) j.id: j.precio,
+    };
+    conPrecio = [
+      for (final j in jugadores)
+        Jugador(
+          id: j.id,
+          nombre: j.nombre,
+          equipoId: j.equipoId,
+          equipo: j.equipo,
+          posicion: j.posicion,
+          precio: previos[j.id] ?? calculados[j.id]!,
+          dorsal: j.dorsal,
+        ),
+    ];
+  }
 
   return DatosLiga(
-    temporada: '${temporada['year']}-${(anio + 1) % 100}',
-    generado: DateTime.now().toUtc(),
+    temporada: temporadaTexto,
+    generado: momento,
     equipos: equipos,
     jugadores: conPrecio,
     jornadas: jornadas,
     estadisticas: estadisticas,
+    enVivo: enVivo,
+    plantillas: rapido ? anterior.plantillas : momento,
   );
 }

@@ -168,9 +168,9 @@ class _Once extends StatelessWidget {
             onTap: () {
               final d = p.desgloseEn(n, j);
               final pts = p.puntosJugadorEn(n, j);
-              verCarta(context, j, desglose: d, jugo: d != null, pendiente: pts == null);
+              verCarta(context, j, desglose: d, jugo: d != null, pendiente: pts == null, enJuego: p.enJuegoEn(n, j));
             },
-            derecha: CajaPuntos(p.puntosJugadorEn(n, j)),
+            derecha: CajaPuntos(p.puntosJugadorEn(n, j), enJuego: p.enJuegoEn(n, j)),
           ),
     ]);
   }

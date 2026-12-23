@@ -17,7 +17,7 @@ Gana quien sume más puntos según cómo jugaron esos futbolistas de verdad.
 | Datos reales de LaLiga (ESPN, gratis) | ✅ plantillas, calendario, resultados y estadísticas de la temporada actual |
 | Precios de los jugadores | ✅ según los puntos de la temporada y la fuerza del equipo (fijos) |
 | Liga online (Firebase gratis: ligas con código y 11 secretos hasta el cierre) | ✅ falta crear el proyecto de Firebase ([pasos](docs/online.md)) |
-| App en Flutter (`app/`) | ✅ online con amigos, o sola contra amigos de prueba (en directo o repitiendo la temporada) |
+| App en Flutter (`app/`) | ✅ puntos en directo · web en Firebase Hosting · online con amigos, o sola contra amigos de prueba (en directo o repitiendo la temporada) |
 
 ## La app (`app/`)
 

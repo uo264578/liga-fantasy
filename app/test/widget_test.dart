@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liga_fantasy/datos/auto.dart';
 import 'package:liga_fantasy/datos/jugadores.dart';
 import 'package:liga_fantasy/datos/laliga.dart';
 import 'package:liga_fantasy/estado/bots.dart';
@@ -97,6 +98,83 @@ void main() {
     p.guardarAlineacion();
     p.empezarJornada();
     expect(p.puedeAvanzar, datosLiga.jornadaTerminada(p.jornadaLaLiga));
+  });
+
+  group('en directo', () {
+    late DatosLiga reales;
+    setUp(() => reales = datosLiga);
+    tearDown(() => usarDatos(reales));
+
+    /// Los mismos datos, pero con el primer partido de la jornada 1 jugándose.
+    DatosLiga conPartidoEnJuego() {
+      final p = reales.jornadas[0][0];
+      final enJuego = PartidoLiga(
+          id: p.id,
+          fecha: p.fecha,
+          localId: p.localId,
+          visitanteId: p.visitanteId,
+          estado: EstadoPartidoReal.enJuego,
+          golesLocal: p.golesLocal,
+          golesVisitante: p.golesVisitante,
+          minuto: 60);
+      return DatosLiga(
+        temporada: reales.temporada,
+        generado: reales.generado,
+        equipos: reales.equipos,
+        jugadores: reales.jugadores,
+        jornadas: [
+          [enJuego, ...reales.jornadas[0].skip(1)],
+          ...reales.jornadas.skip(1),
+        ],
+        estadisticas: {...reales.estadisticas}..remove(p.id),
+        enVivo: {p.id: reales.estadisticas[p.id]!},
+      );
+    }
+
+    test('los puntos de un partido en juego son provisionales y el duelo sigue pendiente', () {
+      usarDatos(conPartidoEnJuego());
+      final partido = datosLiga.jornadas[0][0];
+      final jugador = jugadorPorId[datosLiga.enVivo[partido.id]!.first.jugadorId]!;
+      final p = Partida()..empezar(enDirecto: false);
+      p.huecos.clear();
+      p.autocompletar();
+      p.guardarAlineacion();
+      p.empezarJornada();
+      expect(p.enJuego(jugador), isTrue);
+      expect(p.puntosJugador(jugador), isNotNull, reason: 'provisionales');
+      expect(p.desgloseJugador(jugador), isNotNull);
+      expect(p.miResultado!.pendiente, p.miAlineacion.any((j) => j.equipoId == partido.localId || j.equipoId == partido.visitanteId) ||
+          p.alineacionDe(p.rival).any((j) => j.equipoId == partido.localId || j.equipoId == partido.visitanteId));
+      expect(p.puedeAvanzar, isFalse);
+    });
+
+    test('se actualiza solo: cada 2 minutos con partidos y cada hora sin ellos', () async {
+      var llamadas = 0;
+      var ahora = reales.generado.add(const Duration(minutes: 1));
+      final p = Partida()..reloj = (() => ahora);
+      final auto = ActualizadorAuto(p, actualizar: ({progreso, ligero = false}) async {
+        expect(ligero, isTrue);
+        llamadas++;
+      });
+      await auto.comprobar();
+      expect(llamadas, 0, reason: 'los datos son de hace 1 minuto');
+      ahora = ahora.add(const Duration(minutes: 30));
+      await auto.comprobar();
+      expect(llamadas, p.hayPartidosAhora ? 1 : 0);
+
+      usarDatos(conPartidoEnJuego());
+      expect(p.hayPartidosAhora, isTrue);
+      ahora = ahora.add(const Duration(minutes: 3));
+      await auto.comprobar();
+      final tras = llamadas;
+      expect(tras, greaterThanOrEqualTo(1));
+      ahora = ahora.add(const Duration(minutes: 1));
+      await auto.comprobar();
+      expect(llamadas, tras, reason: 'hace solo 1 minuto');
+      ahora = ahora.add(const Duration(minutes: 2));
+      await auto.comprobar();
+      expect(llamadas, tras + 1);
+    });
   });
 
   group('liga online', () {

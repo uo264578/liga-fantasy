@@ -24,7 +24,7 @@ enum EstadoPartidoReal { porJugar, enJuego, terminado, aplazado }
 
 /// Puntos de los jugadores en una jornada real de LaLiga.
 class PuntosJornada {
-  PuntosJornada({required this.estadoPorEquipo, required this.puntosPorJugador});
+  PuntosJornada({required this.estadoPorEquipo, required this.puntosPorJugador, this.provisionales = const {}});
 
   /// Estado del partido de cada equipo (por id de equipo).
   final Map<int, EstadoPartidoReal> estadoPorEquipo;
@@ -38,6 +38,20 @@ class PuntosJornada {
     if (estadoPorEquipo[j.equipoId] != EstadoPartidoReal.terminado) return null;
     return puntosPorJugador[j.id]?.total ?? 0;
   }
+
+  /// Puntos provisionales de los jugadores cuyo partido está en juego.
+  final Map<int, DesglosePuntos> provisionales;
+
+  /// Los puntos que lleva ahora: los definitivos, o los provisionales si su
+  /// partido está en juego (0 si todavía no ha salido). null si no ha empezado.
+  int? puntosAhoraDe(Jugador j) {
+    final definitivo = puntosDe(j);
+    if (definitivo != null) return definitivo;
+    if (estadoPorEquipo[j.equipoId] != EstadoPartidoReal.enJuego) return null;
+    return provisionales[j.id]?.total ?? 0;
+  }
+
+  bool enJuego(Jugador j) => estadoPorEquipo[j.equipoId] == EstadoPartidoReal.enJuego;
 }
 
 class ResultadoEnfrentamiento {
@@ -78,6 +92,8 @@ ResultadoEnfrentamiento resolverEnfrentamiento(
       final p = puntos.puntosDe(j);
       if (p == null) {
         pendiente = true;
+        // Mientras se juega, el marcador va con los puntos provisionales.
+        total += puntos.puntosAhoraDe(j) ?? 0;
       } else {
         total += p;
       }

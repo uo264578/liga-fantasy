@@ -145,13 +145,37 @@ class Partida extends ChangeNotifier {
   PuntosJornada puntosDe(int j) => _puntos[j] ??= datosLiga.puntosDeJornada(laLigaDe(j), reglas);
   PuntosJornada get puntosActuales => puntosDe(jornada);
 
-  /// Puntos de un jugador en la jornada actual (null si su partido no ha terminado).
-  int? puntosJugador(Jugador j) => cerrada ? puntosActuales.puntosDe(j) : null;
-  DesglosePuntos? desgloseJugador(Jugador j) => puntosActuales.puntosPorJugador[j.id];
+  /// Puntos de un jugador en la jornada actual: los definitivos o, si su
+  /// partido se está jugando, los provisionales. null si no ha empezado.
+  int? puntosJugador(Jugador j) => puntosJugadorEn(jornada, j);
+  DesglosePuntos? desgloseJugador(Jugador j) => desgloseEn(jornada, j);
+
+  /// Su partido se está jugando (sus puntos son provisionales).
+  bool enJuego(Jugador j) => enJuegoEn(jornada, j);
 
   /// Lo mismo para cualquier jornada ya empezada (para el historial).
-  int? puntosJugadorEn(int n, Jugador j) => cerradas.containsKey(n) ? puntosDe(n).puntosDe(j) : null;
-  DesglosePuntos? desgloseEn(int n, Jugador j) => puntosDe(n).puntosPorJugador[j.id];
+  int? puntosJugadorEn(int n, Jugador j) => cerradas.containsKey(n) ? puntosDe(n).puntosAhoraDe(j) : null;
+  DesglosePuntos? desgloseEn(int n, Jugador j) =>
+      puntosDe(n).puntosPorJugador[j.id] ?? puntosDe(n).provisionales[j.id];
+  bool enJuegoEn(int n, Jugador j) => cerradas.containsKey(n) && puntosDe(n).puntosDe(j) == null && puntosDe(n).enJuego(j);
+
+  /// Hay algún partido de LaLiga en juego o a punto de empezar: conviene
+  /// actualizar a menudo.
+  bool get hayPartidosAhora {
+    final ahora = reloj();
+    for (final j in datosLiga.jornadas) {
+      for (final p in j) {
+        if (p.estado == EstadoPartidoReal.enJuego) return true;
+        if (p.estado == EstadoPartidoReal.porJugar &&
+            !datosLiga.estadisticas.containsKey(p.id) &&
+            p.fecha.isBefore(ahora.add(const Duration(minutes: 5))) &&
+            p.fecha.isAfter(ahora.subtract(const Duration(hours: 3)))) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
 
   /// Jornadas ya empezadas, de la más reciente a la más antigua.
   List<int> get jornadasJugadas => cerradas.keys.toList()..sort((a, b) => b.compareTo(a));
@@ -546,6 +570,8 @@ class Partida extends ChangeNotifier {
   /// Avisar a la pantalla de que los datos de LaLiga han cambiado.
   void datosActualizados() {
     comprobarCierreAutomatico();
+    // Online, cuando termina la jornada real se pasa sola a la siguiente.
+    if (esOnline && puedeAvanzar && !sincronizando) sincronizar().catchError((_) {});
     notifyListeners();
   }
 

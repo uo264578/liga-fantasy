@@ -37,6 +37,7 @@ class PartidoLiga {
     required this.estado,
     this.golesLocal,
     this.golesVisitante,
+    this.minuto,
   });
 
   final int id;
@@ -46,6 +47,9 @@ class PartidoLiga {
   final EstadoPartidoReal estado;
   final int? golesLocal;
   final int? golesVisitante;
+
+  /// Minuto por el que va (solo si está en juego).
+  final int? minuto;
 
   int golesEncajadosPor(int equipoId) => (equipoId == localId ? golesVisitante : golesLocal) ?? 0;
   bool juega(int equipoId) => equipoId == localId || equipoId == visitanteId;
@@ -58,6 +62,7 @@ class PartidoLiga {
         'e': estado.name,
         'gl': golesLocal,
         'gv': golesVisitante,
+        if (minuto != null) 'm': minuto,
       };
 
   factory PartidoLiga.fromJson(Map<String, dynamic> m) => PartidoLiga(
@@ -68,6 +73,7 @@ class PartidoLiga {
         estado: EstadoPartidoReal.values.byName(m['e'] as String),
         golesLocal: m['gl'] as int?,
         golesVisitante: m['gv'] as int?,
+        minuto: m['m'] as int?,
       );
 }
 
@@ -112,7 +118,16 @@ class DatosLiga {
     required this.jugadores,
     required this.jornadas,
     required this.estadisticas,
-  }) : jugadorPorId = {for (final j in jugadores) j.id: j};
+    this.enVivo = const {},
+    DateTime? plantillas,
+  })  : plantillas = plantillas ?? generado,
+        jugadorPorId = {for (final j in jugadores) j.id: j};
+
+  /// Estadísticas provisionales de los partidos que se están jugando.
+  final Map<int, List<EstadisticasPartido>> enVivo;
+
+  /// Cuándo se descargaron por última vez los equipos y las plantillas.
+  final DateTime plantillas;
 
   final String temporada;
   final DateTime generado;
@@ -144,17 +159,29 @@ class DatosLiga {
   PuntosJornada puntosDeJornada(int n, [ReglasPuntuacion reglas = const ReglasPuntuacion()]) {
     final estado = <int, EstadoPartidoReal>{};
     final puntos = <int, DesglosePuntos>{};
+    final provisionales = <int, DesglosePuntos>{};
     for (final p in jornadas[n - 1]) {
       // Si un partido aplazado ya se jugó, sus estadísticas están y cuenta.
-      final e = estadisticas.containsKey(p.id) ? EstadoPartidoReal.terminado : p.estado;
+      final vivo = enVivo[p.id];
+      final e = estadisticas.containsKey(p.id)
+          ? EstadoPartidoReal.terminado
+          : vivo != null
+              ? EstadoPartidoReal.enJuego
+              : p.estado;
       estado[p.localId] = e;
       estado[p.visitanteId] = e;
       for (final s in estadisticas[p.id] ?? const <EstadisticasPartido>[]) {
         final j = jugadorPorId[s.jugadorId];
         if (j != null) puntos[s.jugadorId] = reglas.calcular(j.posicion, s);
       }
+      if (!estadisticas.containsKey(p.id)) {
+        for (final s in vivo ?? const <EstadisticasPartido>[]) {
+          final j = jugadorPorId[s.jugadorId];
+          if (j != null) provisionales[s.jugadorId] = reglas.calcular(j.posicion, s);
+        }
+      }
     }
-    return PuntosJornada(estadoPorEquipo: estado, puntosPorJugador: puntos);
+    return PuntosJornada(estadoPorEquipo: estado, puntosPorJugador: puntos, provisionales: provisionales);
   }
 
   /// Puntos de cada jugador sumando los partidos jugados antes de [antesDe]
@@ -212,6 +239,11 @@ class DatosLiga {
         'estadisticas': {
           for (final e in estadisticas.entries) '${e.key}': [for (final s in e.value) estadisticasALista(s)],
         },
+        if (enVivo.isNotEmpty)
+          'vivo': {
+            for (final e in enVivo.entries) '${e.key}': [for (final s in e.value) estadisticasALista(s)],
+          },
+        'plantillas': plantillas.toUtc().toIso8601String(),
       };
 
   factory DatosLiga.fromJson(Map<String, dynamic> m) {
@@ -241,6 +273,11 @@ class DatosLiga {
         for (final e in (m['estadisticas'] as Map).entries)
           int.parse(e.key as String): [for (final s in e.value as List) estadisticasDeLista(s as List)],
       },
+      enVivo: {
+        for (final e in ((m['vivo'] as Map?) ?? const {}).entries)
+          int.parse(e.key as String): [for (final s in e.value as List) estadisticasDeLista(s as List)],
+      },
+      plantillas: m['plantillas'] == null ? null : DateTime.parse(m['plantillas'] as String),
     );
   }
 }

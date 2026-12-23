@@ -43,6 +43,12 @@ class Cabecera extends StatelessWidget {
           const SizedBox(width: 4),
           Text('vs ${p.rival}', style: titulo.copyWith(fontSize: 20, color: colorOro)),
         ]),
+        if (p.directo && p.cerrada && p.hayPartidosAhora)
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Text('● En directo: los puntos se actualizan solos cada 2 minutos',
+                style: TextStyle(fontSize: 12, color: colorVivo)),
+          ),
         if (p.directo && !p.cerrada && p.cierre != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -112,7 +118,7 @@ String fechaCorta(DateTime f) {
 
 /// Ventana con la carta grande y, si hay, el desglose de puntos.
 Future<void> verCarta(BuildContext context, Jugador j,
-    {DesglosePuntos? desglose, bool jugo = true, bool pendiente = false}) {
+    {DesglosePuntos? desglose, bool jugo = true, bool pendiente = false, bool enJuego = false}) {
   return showDialog(
     context: context,
     builder: (context) => Dialog(
@@ -128,11 +134,12 @@ Future<void> verCarta(BuildContext context, Jugador j,
               decoration: BoxDecoration(color: colorPanel, borderRadius: BorderRadius.circular(14)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text('Puntos de la jornada', style: titulo.copyWith(fontSize: 18)),
+                if (enJuego) const Text('● En juego: puntos provisionales', style: TextStyle(color: colorVivo)),
                 const SizedBox(height: 6),
                 if (pendiente)
                   const Text('Su partido todavía no ha terminado.')
                 else if (desglose == null || desglose.conceptos.isEmpty)
-                  const Text('No jugó: 0 puntos')
+                  Text(enJuego ? 'Todavía no ha jugado.' : 'No jugó: 0 puntos')
                 else
                   for (final c in desglose.conceptos)
                     Row(children: [
@@ -149,15 +156,23 @@ Future<void> verCarta(BuildContext context, Jugador j,
   );
 }
 
-/// Cajita con los puntos de un jugador ("–" si su partido no ha terminado).
+/// Color de lo que está pasando en directo.
+const colorVivo = Color(0xFFFF5A5F);
+
+/// Cajita con los puntos de un jugador ("–" si su partido no ha empezado).
+/// Con [enJuego] lleva un borde y un punto rojos: son provisionales.
 class CajaPuntos extends StatelessWidget {
-  const CajaPuntos(this.valor, {super.key});
+  const CajaPuntos(this.valor, {super.key, this.enJuego = false});
   final int? valor;
+  final bool enJuego;
   @override
   Widget build(BuildContext context) => Container(
         width: 44,
         padding: const EdgeInsets.symmetric(vertical: 4),
         alignment: Alignment.center,
+        foregroundDecoration: enJuego
+            ? BoxDecoration(border: Border.all(color: colorVivo, width: 2), borderRadius: BorderRadius.circular(8))
+            : null,
         decoration: BoxDecoration(
           color: valor == null
               ? Colors.white10
