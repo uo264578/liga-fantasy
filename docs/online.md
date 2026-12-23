@@ -65,7 +65,7 @@ para una liga de amigos: 50.000 lecturas y 20.000 escrituras al día.
 ## Publicar la web (Firebase Hosting, gratis)
 
 Así tus amigos juegan con un enlace, sin instalar nada:
-`https://TU-PROYECTO.web.app`. En el móvil pueden usar *Añadir a pantalla de
+`https://ligafantasy1vs1.web.app`. En el móvil pueden usar *Añadir a pantalla de
 inicio* y se abre como una app. GitHub Actions la publica sola en cada cambio
 (y también las reglas de Firestore). Hay que darle permiso una vez:
 
@@ -80,7 +80,7 @@ inicio* y se abre como una app. GitHub Actions la publica sola en cada cambio
    el contenido del `.json`. (El ID del proyecto ya está en `.firebaserc`.)
 4. En *Actions*, vuelve a ejecutar el último “Pruebas, APK y web” (o sube
    cualquier cambio). Cuando termine el paso *web*, la tienes en
-   `https://TU-PROYECTO.web.app`. Después de esto ya puedes borrar el `.json`
+   `https://ligafantasy1vs1.web.app`. Después de esto ya puedes borrar el `.json`
    de tu ordenador.
 
 Si prefieres hacerlo a mano con [Firebase CLI](https://firebase.google.com/docs/cli),

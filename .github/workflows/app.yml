@@ -66,5 +66,8 @@ jobs:
         run: |
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/cuenta.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/cuenta.json"
+          # El sitio ligafantasy1vs1.web.app (se crea la primera vez si no existe).
+          npx -y firebase-tools@13.29.1 hosting:sites:get ligafantasy1vs1 --non-interactive \
+            || npx -y firebase-tools@13.29.1 hosting:sites:create ligafantasy1vs1 --non-interactive
           npx -y firebase-tools@13.29.1 deploy --only hosting,firestore:rules --non-interactive
           rm -f "$RUNNER_TEMP/cuenta.json"
