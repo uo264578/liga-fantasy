@@ -6,6 +6,10 @@ mismos datos de LaLiga, así que a todos les sale lo mismo.
 
 ## Cómo funciona
 
+0. Cada uno **crea su cuenta** con correo y contraseña (Liga online con amigos
+   → Crea tu cuenta). Con ella, desde otro móvil o navegador, *Ya tengo cuenta*
+   recupera la liga con todo lo jugado y el 11 guardado. Si olvidas la
+   contraseña, *He olvidado la contraseña* manda un correo para cambiarla.
 1. Uno **crea la liga** y le sale un código de 6 letras (por ejemplo `MFMCH2`).
 2. Los demás **se unen con el código** (Bienvenida → Liga online con amigos).
 3. Cuando estáis todos, quien la creó pulsa **Empezar la liga**. Empieza en la
@@ -33,9 +37,9 @@ para una liga de amigos: 50.000 lecturas y 20.000 escrituras al día.
 1. Entra en <https://console.firebase.google.com> con tu cuenta de Google y
    pulsa **Crear un proyecto**. Ponle de nombre, por ejemplo, `liga-fantasy`.
    Google Analytics no hace falta.
-2. **Usuarios anónimos**: menú *Compilación → Authentication → Comenzar* →
-   pestaña *Método de acceso* → **Anónimo** → *Habilitar* → *Guardar*.
-   (Así nadie tiene que registrarse: la app crea un usuario para cada móvil).
+2. **Usuarios**: menú *Compilación → Authentication → Comenzar* → pestaña
+   *Método de acceso*: activa **Correo electrónico/contraseña** y también
+   **Anónimo** (lo usan quienes entraron antes de que hubiera cuentas).
 3. **Base de datos**: *Compilación → Firestore Database → Crear base de datos*.
    Ubicación en Europa (por ejemplo `europe-southwest1`, Madrid) y *modo de
    producción*.
@@ -112,9 +116,6 @@ Actions las pasa en cada cambio.
 - Los puntos en directo son provisionales: la nota y la portería a cero se
   cierran cuando termina el partido.
 
-- La identidad va con el móvil (usuario anónimo). Si desinstalas la app o
-  borras sus datos, entras como alguien nuevo y no puedes recuperar tu sitio
-  en la liga. Más adelante se puede añadir entrar con Google.
 - La hora de cierre de cada jornada se fija al empezar la liga. Si LaLiga
   cambia el horario del primer partido de una jornada, el cierre no se mueve.
 - Quien crea la liga podría tocar los datos de la liga a mano desde la consola

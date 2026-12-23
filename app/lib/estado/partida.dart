@@ -327,13 +327,51 @@ class Partida extends ChangeNotifier {
       _conServidor((s) async {
         final uid = await s.entrar();
         _entrarEnLiga(await s.crearLiga(nombreLiga: nombreLiga, miNombre: miNombre), uid);
+        await s.guardarMiLiga(online!.codigo);
       });
 
   Future<void> unirseOnline(String codigo, String miNombre) => _conServidor((s) async {
         final uid = await s.entrar();
         _entrarEnLiga(await s.unirse(codigo.trim().toUpperCase(), miNombre), uid);
+        await s.guardarMiLiga(online!.codigo);
         await _sincronizar(s);
       });
+
+  // ---- Cuenta -------------------------------------------------------------------
+
+  /// El correo con el que has entrado (null si no tienes cuenta en este móvil).
+  String? get correo => servidor?.correo;
+  bool get conCuenta => correo != null;
+
+  /// Crea tu cuenta. Si ya estabas en una liga en este móvil, sigues en ella.
+  Future<void> registrarse(String correo, String contrasena) => _conServidor((s) async {
+        final uid = await s.registrarse(correo, contrasena);
+        if (esOnline && miUid == uid) await s.guardarMiLiga(online!.codigo);
+        _cambio();
+      });
+
+  /// Entra con tu cuenta y, si estabas en una liga, la recupera con todo lo
+  /// jugado (por ejemplo, en un móvil nuevo).
+  Future<void> iniciarSesion(String correo, String contrasena) => _conServidor((s) async {
+        final uid = await s.iniciarSesion(correo, contrasena);
+        if (esOnline && miUid != uid) _dejarLiga();
+        final codigo = await s.leerMiLiga();
+        if (codigo != null && !esOnline) {
+          final l = await s.leerLiga(codigo);
+          if (l != null && l.miembros.containsKey(uid)) _entrarEnLiga(l, uid);
+        }
+        if (esOnline) await _sincronizar(s);
+        _cambio();
+      });
+
+  Future<void> recuperarContrasena(String correo) => _conServidor((s) => s.recuperarContrasena(correo));
+
+  /// Sale de la cuenta en este móvil (y deja de ver su liga aquí).
+  Future<void> cerrarSesion() async {
+    await servidor?.cerrarSesion();
+    if (esOnline) _dejarLiga();
+    _cambio();
+  }
 
   /// Cuándo empieza la jornada [j] de LaLiga (primer partido).
   DateTime cierreDeJornada(int j) => datosLiga.inicioJornada(j);
@@ -386,8 +424,21 @@ class Partida extends ChangeNotifier {
       if (siguiente == null || reloj().isBefore(siguiente)) break;
       jornada++;
     }
+    // En un móvil nuevo: recuperar el 11 que ya tenías guardado.
+    if (!finTemporada && !cerrada && guardada == null && miUid != null && _buscadoMiOnce != (miUid, jornada)) {
+      _buscadoMiOnce = (miUid, jornada);
+      final ids = await alineacionVigente(s, l, jornadaLaLiga, miUid!);
+      final once = ids == null ? null : _ids(ids);
+      if (once != null && once.length == ids!.length && erroresAlineacion(once, miPresupuesto).isEmpty) {
+        guardada = ids;
+        _ponerEnCampo(once);
+      }
+    }
     _cambio();
   }
+
+  /// Para buscar tu 11 en el servidor solo una vez por jornada.
+  Object? _buscadoMiOnce;
 
   /// Alguno no tenía 11 cuando se importó (por si se leyó justo al cierre).
   bool get _faltanOnces => cerradas[jornada]?.values.any((l) => l.isEmpty) ?? true;
@@ -444,11 +495,15 @@ class Partida extends ChangeNotifier {
 
   /// Deja la liga online en este móvil (en el servidor sigues apuntado).
   void salirDeLaLiga() {
+    _dejarLiga();
+    _cambio();
+  }
+
+  void _dejarLiga() {
     online = null;
     miUid = null;
     empezada = false;
     _reiniciar(1, Random().nextInt(1 << 30), false);
-    _cambio();
   }
 
   // ---- Alineación -------------------------------------------------------------

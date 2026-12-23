@@ -32,6 +32,7 @@ class PantallaNormas extends StatelessWidget {
         'Desempate en la clasificación: los puntos fantasy conseguidos en total.',
         'Liga online: se crea una liga y los demás se unen con su código. Nadie ve el 11 de los demás '
             'hasta que empieza la jornada.',
+        'Para la liga online necesitas una cuenta con tu correo: con ella la recuperas en otro móvil o navegador.',
       ]),
       _Seccion('Tu 11', Icons.sports_soccer, [
         '1 portero, de 3 a 5 defensas, de 3 a 5 medios y de 1 a 3 delanteros: '

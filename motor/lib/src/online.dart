@@ -48,6 +48,27 @@ abstract class ServidorLiga {
   /// Identifica al usuario (lo crea la primera vez) y devuelve su uid.
   Future<String> entrar();
 
+  /// El correo de la cuenta con la que has entrado (null si no has entrado
+  /// con correo).
+  String? get correo;
+
+  /// Crea una cuenta con correo y contraseña. Si ya eras un usuario sin
+  /// correo, se le pone el correo y sigues siendo el mismo (no pierdes tu liga).
+  Future<String> registrarse(String correo, String contrasena);
+
+  /// Entra con tu cuenta (por ejemplo, en otro móvil) y devuelve tu uid.
+  Future<String> iniciarSesion(String correo, String contrasena);
+
+  /// Manda un correo para poner una contraseña nueva.
+  Future<void> recuperarContrasena(String correo);
+
+  /// Olvida la cuenta en este móvil.
+  Future<void> cerrarSesion();
+
+  /// La liga en la que estás (para recuperarla al entrar en otro móvil).
+  Future<String?> leerMiLiga();
+  Future<void> guardarMiLiga(String? codigo);
+
   Future<LigaOnline> crearLiga({required String nombreLiga, required String miNombre});
 
   /// Se une a la liga con ese código. Falla si no existe o ya empezó.
@@ -64,6 +85,23 @@ abstract class ServidorLiga {
   /// El 11 que guardó [uid] para esa jornada (null si no guardó). Los de los
   /// demás solo se pueden leer cuando ya ha empezado la jornada.
   Future<List<int>?> leerAlineacion(String codigo, int jornadaLaLiga, String uid);
+}
+
+/// Mensaje en español para los errores de cuentas de Firebase.
+String mensajeDeCuenta(String codigo) {
+  final c = codigo.split(' ').first.split(':').first.trim();
+  return switch (c) {
+    'EMAIL_EXISTS' => 'Ya hay una cuenta con ese correo: pulsa «Ya tengo cuenta».',
+    'INVALID_LOGIN_CREDENTIALS' || 'INVALID_PASSWORD' || 'EMAIL_NOT_FOUND' => 'Correo o contraseña incorrectos.',
+    'WEAK_PASSWORD' => 'La contraseña tiene que tener al menos 6 caracteres.',
+    'INVALID_EMAIL' || 'MISSING_EMAIL' => 'Ese correo no es válido.',
+    'MISSING_PASSWORD' => 'Falta la contraseña.',
+    'TOO_MANY_ATTEMPTS_TRY_LATER' => 'Demasiados intentos. Espera un poco y vuelve a probar.',
+    'USER_DISABLED' => 'Esta cuenta está desactivada.',
+    'OPERATION_NOT_ALLOWED' => 'El acceso con correo no está activado en Firebase.',
+    'CREDENTIAL_TOO_OLD_LOGIN_AGAIN' || 'TOKEN_EXPIRED' => 'Vuelve a entrar con tu cuenta.',
+    _ => 'No se pudo: $codigo',
+  };
 }
 
 class ErrorServidor implements Exception {
@@ -174,8 +212,9 @@ class FirebaseRest implements ServidorLiga {
     this.emulador,
     String? sesion,
     this.alCambiarSesion,
-  })  : _cliente = cliente ?? http.Client(),
-        _refresco = sesion;
+  }) : _cliente = cliente ?? http.Client() {
+    _leerSesion(sesion);
+  }
 
   final String apiKey;
   final String projectId;
@@ -190,9 +229,27 @@ class FirebaseRest implements ServidorLiga {
   String? _refresco;
   String? _token;
   String? _uid;
+  String? _correo;
   DateTime _caduca = DateTime(2000);
 
   String? get uid => _uid;
+
+  @override
+  String? get correo => _correo;
+
+  /// Lo que se guarda en el móvil: token de refresco y correo.
+  String get _sesion => jsonEncode({'r': _refresco, if (_correo != null) 'c': _correo});
+
+  void _leerSesion(String? s) {
+    if (s == null || s.isEmpty) return;
+    if (s.startsWith('{')) {
+      final m = jsonDecode(s) as Map<String, dynamic>;
+      _refresco = m['r'] as String?;
+      _correo = m['c'] as String?;
+    } else {
+      _refresco = s; // versión anterior: solo el token
+    }
+  }
 
   Uri _auth(String ruta) {
     final e = emulador?.split('|').first;
@@ -235,14 +292,76 @@ class FirebaseRest implements ServidorLiga {
     return _uid!;
   }
 
-  void _guardarToken(String token, String refresco, String uid, int segundos) {
+  void _guardarToken(String token, String refresco, String uid, int segundos, {String? correo}) {
     _token = token;
     _uid = uid;
     _caduca = DateTime.now().add(Duration(seconds: segundos - 120));
-    if (refresco != _refresco) {
-      _refresco = refresco;
-      alCambiarSesion?.call(refresco);
+    final antes = _sesion;
+    _refresco = refresco;
+    if (correo != null) _correo = correo;
+    if (_sesion != antes) alCambiarSesion?.call(_sesion);
+  }
+
+  Future<Map<String, dynamic>> _cuenta(String ruta, Map<String, dynamic> cuerpo) async {
+    final res = await _cliente.post(_auth('identitytoolkit.googleapis.com/v1/accounts:$ruta'),
+        headers: {'Content-Type': 'application/json'}, body: jsonEncode(cuerpo));
+    if (res.statusCode != 200) throw ErrorServidor(mensajeDeCuenta(_mensaje(res)));
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  void _tokenDeCuenta(Map<String, dynamic> r, String correo) => _guardarToken(
+      r['idToken'] as String, r['refreshToken'] as String, r['localId'] as String, int.parse('${r['expiresIn']}'),
+      correo: correo);
+
+  @override
+  Future<String> registrarse(String correo, String contrasena) async {
+    final c = correo.trim().toLowerCase();
+    if (_refresco != null && _correo == null) {
+      // Ya era un usuario sin correo: se le pone el correo (mismo uid).
+      await entrar();
+      _tokenDeCuenta(
+          await _cuenta('update', {'idToken': _token, 'email': c, 'password': contrasena, 'returnSecureToken': true}), c);
+    } else {
+      _tokenDeCuenta(await _cuenta('signUp', {'email': c, 'password': contrasena, 'returnSecureToken': true}), c);
     }
+    return _uid!;
+  }
+
+  @override
+  Future<String> iniciarSesion(String correo, String contrasena) async {
+    final c = correo.trim().toLowerCase();
+    _tokenDeCuenta(
+        await _cuenta('signInWithPassword', {'email': c, 'password': contrasena, 'returnSecureToken': true}), c);
+    return _uid!;
+  }
+
+  @override
+  Future<void> recuperarContrasena(String correo) =>
+      _cuenta('sendOobCode', {'requestType': 'PASSWORD_RESET', 'email': correo.trim().toLowerCase()});
+
+  @override
+  Future<void> cerrarSesion() async {
+    _token = _uid = _refresco = _correo = null;
+    _caduca = DateTime(2000);
+    alCambiarSesion?.call('');
+  }
+
+  @override
+  Future<String?> leerMiLiga() async {
+    final uid = await entrar();
+    final r = await _pedir('GET', 'usuarios/$uid');
+    if (r.statusCode == 404) return null;
+    if (r.statusCode != 200) throw ErrorServidor('No se pudo leer tu cuenta (${r.statusCode}): ${_mensaje(r)}');
+    return leerCampos(jsonDecode(r.body) as Map<String, dynamic>)['liga'] as String?;
+  }
+
+  @override
+  Future<void> guardarMiLiga(String? codigo) async {
+    final uid = await entrar();
+    final r = await _pedir('PATCH', 'usuarios/$uid', cuerpo: {
+      'fields': camposFirestore({'liga': codigo}),
+    });
+    if (r.statusCode != 200) throw ErrorServidor('No se pudo guardar tu liga (${r.statusCode}): ${_mensaje(r)}');
   }
 
   String _mensaje(http.Response r) {
@@ -361,16 +480,55 @@ class ServidorMemoria implements ServidorLiga {
         alineaciones = alineaciones ?? {};
 
   /// Otro usuario que comparte los mismos datos (como otro móvil).
-  ServidorMemoria otro(String uid) => ServidorMemoria(uid, ligas: ligas, alineaciones: alineaciones, ahora: ahora);
+  ServidorMemoria otro(String uid) => ServidorMemoria(uid, ligas: ligas, alineaciones: alineaciones, ahora: ahora)
+    ..cuentas = cuentas
+    ..ligaDeUsuario = ligaDeUsuario;
 
-  final String uid;
+  String uid;
   final Map<String, LigaOnline> ligas;
   final Map<String, List<int>> alineaciones;
   DateTime Function()? ahora;
   DateTime get _ahora => ahora?.call() ?? DateTime.now();
 
+  /// Cuentas de todos los "móviles" que comparten estos datos: correo → (contraseña, uid).
+  Map<String, (String, String)> cuentas = {};
+  Map<String, String?> ligaDeUsuario = {};
+
+  @override
+  String? correo;
+
   @override
   Future<String> entrar() async => uid;
+
+  @override
+  Future<String> registrarse(String c, String contrasena) async {
+    c = c.trim().toLowerCase();
+    if (cuentas.containsKey(c)) throw ErrorServidor(mensajeDeCuenta('EMAIL_EXISTS'));
+    if (contrasena.length < 6) throw ErrorServidor(mensajeDeCuenta('WEAK_PASSWORD'));
+    cuentas[c] = (contrasena, uid);
+    correo = c;
+    return uid;
+  }
+
+  @override
+  Future<String> iniciarSesion(String c, String contrasena) async {
+    final cuenta = cuentas[c.trim().toLowerCase()];
+    if (cuenta == null || cuenta.$1 != contrasena) throw ErrorServidor(mensajeDeCuenta('INVALID_LOGIN_CREDENTIALS'));
+    correo = c.trim().toLowerCase();
+    return uid = cuenta.$2;
+  }
+
+  @override
+  Future<void> recuperarContrasena(String correo) async {}
+
+  @override
+  Future<void> cerrarSesion() async => correo = null;
+
+  @override
+  Future<String?> leerMiLiga() async => ligaDeUsuario[uid];
+
+  @override
+  Future<void> guardarMiLiga(String? codigo) async => ligaDeUsuario[uid] = codigo;
 
   @override
   Future<LigaOnline> crearLiga({required String nombreLiga, required String miNombre}) async {

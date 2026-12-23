@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:math';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:motor/motor.dart';
@@ -7,6 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'equipos.dart';
 import 'jugadores.dart';
+
+final _azar = Random();
 
 /// Datos reales de la temporada que está usando la app.
 late DatosLiga datosLiga;
@@ -50,6 +54,9 @@ Future<void> actualizarDatosLiga({void Function(String)? progreso, bool ligero =
   try {
     final nuevos = await actualizarDesdeEspn(
       (uri) async {
+        // En la web, ESPN a veces devuelve copias guardadas que el navegador no
+        // deja leer (sin cabecera CORS): un valor al azar pide una respuesta nueva.
+        if (kIsWeb) uri = uri.replace(queryParameters: {...uri.queryParameters, '_': '${_azar.nextInt(1 << 30)}'});
         final r = await cliente.get(uri);
         if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode} en $uri');
         return utf8.decode(r.bodyBytes);

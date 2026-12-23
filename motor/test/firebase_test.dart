@@ -15,6 +15,41 @@ void main() {
   FirebaseRest nuevo() => FirebaseRest(apiKey: 'prueba', projectId: 'demo-liga', emulador: emulador);
 
   group('Firebase (emulador)', skip: emulador == null ? 'sin FIREBASE_EMULADOR' : null, () {
+    test('cuentas con correo: registrarse, entrar en otro móvil y recuperar la liga', () async {
+      final correo = 'ana${DateTime.now().microsecondsSinceEpoch}@ejemplo.com';
+      String? sesionGuardada;
+      final movil = FirebaseRest(
+          apiKey: 'prueba', projectId: 'demo-liga', emulador: emulador, alCambiarSesion: (s) => sesionGuardada = s);
+      // Empezó sin correo y luego se crea la cuenta: sigue siendo el mismo.
+      final sinCorreo = await movil.entrar();
+      expect(movil.correo, isNull);
+      expect(await movil.registrarse(correo, 'secreta1'), sinCorreo);
+      expect(movil.correo, correo);
+      final liga = await movil.crearLiga(nombreLiga: 'Con cuenta', miNombre: 'Ana');
+      await movil.guardarMiLiga(liga.codigo);
+
+      // La sesión guardada en el móvil recuerda el correo.
+      final reabierta = FirebaseRest(apiKey: 'prueba', projectId: 'demo-liga', emulador: emulador, sesion: sesionGuardada);
+      expect(reabierta.correo, correo);
+      expect(await reabierta.entrar(), sinCorreo);
+
+      // Otro móvil: contraseña mala, y luego la buena.
+      final otro = nuevo();
+      await expectLater(otro.iniciarSesion(correo, 'mala123'),
+          throwsA(predicate((e) => '$e' == 'Correo o contraseña incorrectos.')));
+      expect(await otro.iniciarSesion(correo.toUpperCase(), 'secreta1'), sinCorreo);
+      expect(await otro.leerMiLiga(), liga.codigo);
+
+      // Nadie más puede usar ese correo ni ve tu liga.
+      final pepe = nuevo();
+      await expectLater(pepe.registrarse(correo, 'otra123'), throwsA(predicate((e) => '$e'.contains('Ya hay una cuenta'))));
+      await expectLater(pepe.registrarse('pepe@ejemplo.com', '123'), throwsA(predicate((e) => '$e'.contains('6 caracteres'))));
+      expect(await pepe.leerMiLiga(), isNull);
+      await pepe.recuperarContrasena(correo);
+      await otro.cerrarSesion();
+      expect(otro.correo, isNull);
+    });
+
     test('crear, unirse, empezar, guardar y leer 11 con las reglas', () async {
       final ana = nuevo(), luis = nuevo(), intruso = nuevo();
       final uidAna = await ana.entrar();

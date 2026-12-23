@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../estado/partida.dart';
 import '../main.dart';
 import 'comun.dart';
+import 'cuenta.dart';
 
 /// Crear una liga online o unirse a una con el código.
 class PantallaOnline extends StatefulWidget {
@@ -65,6 +66,12 @@ class _PantallaOnlineState extends State<PantallaOnline> {
                 'de los partidos reales de LaLiga.',
                 style: TextStyle(color: Colors.white70)),
             const SizedBox(height: 16),
+            // Al entrar con una cuenta que ya tenía liga, se abre esa liga.
+            CajaCuenta(p, alEntrar: () {
+              if (p.esOnline) widget.alTerminar?.call();
+            }),
+            if (p.conCuenta) ...[
+            const SizedBox(height: 16),
             TextField(
               controller: nombre,
               maxLength: 16,
@@ -105,6 +112,7 @@ class _PantallaOnlineState extends State<PantallaOnline> {
                 child: const Text('Unirme'),
               ),
             ]),
+            ],
           ]);
         },
       ),
@@ -225,6 +233,8 @@ class SalaEspera extends StatelessWidget {
               label: const Text('Actualizar'),
             ),
             const SizedBox(height: 24),
+            CajaCuenta(p),
+            const SizedBox(height: 8),
             TextButton(
               onPressed: () => _salir(context),
               child: const Text('Salir de esta liga', style: TextStyle(color: Colors.white54)),

@@ -233,6 +233,48 @@ void main() {
       await expectLater(servidorLuis.guardarAlineacion(luis.online!, luis.jornadaLaLiga, [1]), throwsA(isA<ErrorServidor>()));
     });
 
+    test('con cuenta de correo se recupera la liga y el 11 en otro móvil', () async {
+      final servidorAna = ServidorMemoria('uid-ana');
+      final ana = Partida(servidor: servidorAna);
+      final luis = Partida(servidor: servidorAna.otro('uid-luis'));
+      await ana.registrarse('Ana@Ejemplo.com', 'secreta1');
+      expect(ana.correo, 'ana@ejemplo.com');
+      await ana.crearLigaOnline(nombreLiga: 'Amigos', miNombre: 'Ana');
+      await luis.unirseOnline(ana.online!.codigo, 'Luis');
+      await ana.empezarLigaOnline();
+      ana.autocompletar();
+      ana.guardarAlineacion();
+      await Future<void>.delayed(Duration.zero);
+
+      // Móvil nuevo: contraseña mala y luego la buena.
+      final nuevo = Partida(servidor: servidorAna.otro('uid-movil-nuevo'));
+      await expectLater(nuevo.iniciarSesion('ana@ejemplo.com', 'mala'), throwsA(isA<ErrorServidor>()));
+      expect(nuevo.esOnline, isFalse);
+      await nuevo.iniciarSesion('ana@ejemplo.com', 'secreta1');
+      expect(nuevo.esOnline, isTrue);
+      expect(nuevo.miUid, 'uid-ana');
+      expect(nuevo.yo, 'Ana');
+      expect(nuevo.empezada, isTrue);
+      expect(nuevo.guardada, ana.guardada, reason: 'recupera el 11 guardado');
+      expect(nuevo.miAlineacion.map((j) => j.id).toSet(), ana.guardada!.toSet());
+
+      // Y después del cierre ve lo mismo que en el móvil de siempre.
+      final despues = ana.cierre!.add(const Duration(minutes: 5));
+      servidorAna.ahora = () => despues;
+      ana.reloj = () => despues;
+      nuevo.reloj = () => despues;
+      (nuevo.servidor! as ServidorMemoria).ahora = () => despues;
+      await ana.sincronizar();
+      await nuevo.sincronizar();
+      expect(nuevo.cerradas, ana.cerradas);
+      expect(nuevo.album, ana.album);
+
+      // Cerrar sesión: deja de verse la liga en ese móvil.
+      await nuevo.cerrarSesion();
+      expect(nuevo.esOnline, isFalse);
+      expect(nuevo.conCuenta, isFalse);
+    });
+
     test('un 11 que no cabe en el presupuesto no puntúa', () async {
       final s = ServidorMemoria('a');
       final a = Partida(servidor: s);

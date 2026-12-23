@@ -7,6 +7,11 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // En qué liga estás, para recuperarla al entrar con tu cuenta en otro móvil.
+    match /usuarios/{uid} {
+      allow get, create, update: if dentro() && request.auth.uid == uid;
+    }
+
     match /ligas/{codigo} {
       // Cualquiera que tenga el código puede ver la liga.
       allow get: if dentro();

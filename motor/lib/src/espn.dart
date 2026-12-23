@@ -32,6 +32,26 @@ List<EquipoLiga> equiposDeEspn(Map<String, dynamic> json) => [
         ),
     ];
 
+/// Los equipos de la temporada, sacados de los partidos del calendario.
+/// (La lista /teams de ESPN no deja leerse desde el navegador, el calendario sí).
+List<EquipoLiga> equiposDeEventos(Iterable<Map<String, dynamic>> eventos) {
+  final equipos = <int, EquipoLiga>{};
+  for (final e in eventos) {
+    for (final c in ((e['competitions'] as List).first as Map<String, dynamic>)['competitors'] as List) {
+      final t = c['team'] as Map<String, dynamic>;
+      final id = _int(t['id']);
+      equipos[id] ??= EquipoLiga(
+        id: id,
+        nombre: t['displayName'] as String,
+        siglas: t['abbreviation'] as String,
+        color: t['color'] as String?,
+        color2: t['alternateColor'] as String?,
+      );
+    }
+  }
+  return equipos.values.toList()..sort((a, b) => a.nombre.compareTo(b.nombre));
+}
+
 /// Jugadores de la plantilla (sin precio todavía).
 List<Jugador> plantillaDeEspn(Map<String, dynamic> json, EquipoLiga equipo) => [
       for (final a in json['athletes'] as List)
@@ -416,15 +436,13 @@ Future<DatosLiga> actualizarDesdeEspn(
       for (final j in anterior.jornadas) [for (final p in j) nuevos[p.id] ?? p],
     ];
   } else {
-    progreso?.call('Equipos');
-    equipos = equiposDeEspn(await pedir('/teams'));
+    progreso?.call('Calendario');
     final hoy = await pedir('/scoreboard');
     final temporada = hoy['season'] as Map<String, dynamic>;
     final tipo = temporada['type'];
     final anio = _int(temporada['year']);
     temporadaTexto = '$anio-${(anio + 1) % 100}';
 
-    progreso?.call('Calendario');
     final eventos = <int, Map<String, dynamic>>{};
     for (final a in [anio, anio + 1]) {
       final r = await pedir('/scoreboard', {'dates': '$a', 'limit': '500'});
@@ -432,6 +450,8 @@ Future<DatosLiga> actualizarDesdeEspn(
         if (e['season']?['type'] == tipo) eventos[_int(e['id'])] = e;
       }
     }
+    equipos = equiposDeEventos(eventos.values);
+    if (equipos.length < 2) throw StateError('ESPN no ha devuelto el calendario de la temporada');
     jornadas = agruparEnJornadas([for (final e in eventos.values) partidoDeEspn(e)], equiposEnLiga: equipos.length);
 
     jugadores = <Jugador>[];

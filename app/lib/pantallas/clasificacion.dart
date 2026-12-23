@@ -1,3 +1,4 @@
+import 'cuenta.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../estado/partida.dart';
@@ -36,6 +37,7 @@ class PantallaClasificacion extends StatelessWidget {
             'derrota ${Partida.config.puntosDerrota}; cada punto da ${Partida.config.millonesPorPuntoLiga} M.',
             style: const TextStyle(color: Colors.white60)),
       ),
+      if (partida.esOnline) Padding(padding: const EdgeInsets.only(bottom: 12), child: CajaCuenta(partida)),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Row(children: [
