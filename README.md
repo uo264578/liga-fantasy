@@ -1,11 +1,11 @@
 # Liga Fantasy
 
-Juego para móvil de fantasy de **LaLiga** entre amigos: cada jornada alineas 11
+Juego para móvil de fantasy de **LaLiga**: cada jornada alineas 11
 futbolistas reales sin pasarte del presupuesto y te enfrentas a otro amigo.
 Gana quien sume más puntos según cómo jugaron esos futbolistas de verdad.
 
 - 📜 Reglas completas: [docs/reglamento.md](docs/reglamento.md)
-- 🌐 Liga online con amigos (y cómo configurar Firebase): [docs/online.md](docs/online.md)
+- 🌐 Ligas online con amigos o públicas, foto de la semana y cómo configurar Firebase: [docs/online.md](docs/online.md)
 - 🃏 Ejemplo de carta (sin foto ni escudo oficial): [docs/carta/](docs/carta/carta_mbappe.png)
 
 ## Estado
@@ -16,8 +16,8 @@ Gana quien sume más puntos según cómo jugaron esos futbolistas de verdad.
 | Motor de reglas (`motor/`, Dart) | ✅ puntos, alineaciones, calendario, clasificación, presupuesto |
 | Datos reales de LaLiga (ESPN, gratis) | ✅ plantillas, calendario, resultados y estadísticas de la temporada actual |
 | Precios de los jugadores | ✅ según los puntos de la temporada y la fuerza del equipo (fijos) |
-| Liga online (Firebase gratis: ligas con código y 11 secretos hasta el cierre) | ✅ falta crear el proyecto de Firebase ([pasos](docs/online.md)) |
-| App en Flutter (`app/`) | ✅ puntos en directo · web en Firebase Hosting · online con amigos, o sola contra amigos de prueba (en directo o repitiendo la temporada) |
+| Liga online (Firebase gratis: ligas con código y 11 secretos hasta el cierre) | ✅ con amigos y públicas (hasta 20), foto de la semana ([detalles](docs/online.md)) |
+| App en Flutter (`app/`) | ✅ varias ligas a la vez · modos: con amigos, pública, contra la máquina y prueba (temporal) · puntos en directo · web en Firebase Hosting |
 
 ## La app (`app/`)
 

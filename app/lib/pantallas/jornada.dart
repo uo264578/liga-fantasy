@@ -6,6 +6,7 @@ import '../datos/laliga.dart';
 import '../estado/partida.dart';
 import '../main.dart';
 import 'comun.dart';
+import 'fotos.dart';
 import 'historial.dart';
 
 class PantallaJornada extends StatefulWidget {
@@ -60,7 +61,17 @@ class _PantallaJornadaState extends State<PantallaJornada> {
       onRefresh: _actualizar,
       child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
         Cabecera(p, mostrarPresupuesto: false),
-        _Marcador(p, mio),
+        if (p.esOnline) BannerFotoSemana(p),
+        if (p.miEnfrentamiento != null)
+          _Marcador(p, mio)
+        else
+          _Info(Icons.event_seat,
+              p.participantes.length < 2
+                  ? 'Todavía estás solo en esta liga: cuando entre alguien más tendrás rival.'
+                  : 'Esta jornada descansas (sois impares): no juegas, ni ganas ni pierdes.'),
+        if (p.rivalProvisional)
+          const _Info(Icons.hourglass_top,
+              'Liga pública: hasta que empiece la jornada puede entrar más gente, así que tu rival todavía puede cambiar.'),
         const SizedBox(height: 12),
         if (!p.cerrada)
           Padding(
@@ -144,8 +155,10 @@ class _PantallaJornadaState extends State<PantallaJornada> {
           if (p.nuevosCromos.isNotEmpty) _NovedadesAlbum(p),
           _Titulo('Tu 11'),
           ..._puntosDe(context, p, p.yo),
-          _Titulo('El 11 de ${p.rival}'),
-          ..._puntosDe(context, p, p.rival),
+          if (p.rival case final rival?) ...[
+            _Titulo('El 11 de $rival'),
+            ..._puntosDe(context, p, rival),
+          ],
         ],
         _Titulo(p.cerrada ? 'Resto de enfrentamientos' : 'Enfrentamientos de la jornada'),
         if (p.cerrada)
@@ -156,7 +169,7 @@ class _PantallaJornadaState extends State<PantallaJornada> {
                 child: EnfrentamientoDesplegable(p, p.jornada, r),
               ),
         if (!p.cerrada)
-          for (final e in p.jornadaActual.emparejamientos)
+          for (final e in p.jornadaActual?.emparejamientos ?? const <Emparejamiento>[])
             if (!e.incluye(p.yo)) _FilaEnfrentamiento(p, e),
         _Titulo('Partidos de LaLiga · jornada ${p.jornadaLaLiga}'),
         for (final r in partidos) _FilaPartido(r),
@@ -255,7 +268,7 @@ class _Marcador extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = partida;
-    final e = p.miEnfrentamiento;
+    final e = p.miEnfrentamiento!;
     final r = resultado;
     String? veredicto;
     Color color = colorPanel;

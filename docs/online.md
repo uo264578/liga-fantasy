@@ -1,4 +1,4 @@
-# Liga online con amigos
+# Ligas online: con amigos, públicas y foto de la semana
 
 Cada uno juega en su móvil. El servidor (Firebase, gratis) solo guarda las
 ligas y los 11 de cada jornada. Los puntos los calcula cada móvil con los
@@ -6,12 +6,12 @@ mismos datos de LaLiga, así que a todos les sale lo mismo.
 
 ## Cómo funciona
 
-0. Cada uno **crea su cuenta** con correo y contraseña (Liga online con amigos
-   → Crea tu cuenta). Con ella, desde otro móvil o navegador, *Ya tengo cuenta*
-   recupera la liga con todo lo jugado y el 11 guardado. Si olvidas la
+0. Cada uno **crea su cuenta** con correo y contraseña (Liga con amigos o Liga
+   pública → Crea tu cuenta). Con ella, desde otro móvil o navegador, *Ya tengo
+   cuenta* recupera todas tus ligas online con lo jugado y el 11 guardado. Si olvidas la
    contraseña, *He olvidado la contraseña* manda un correo para cambiarla.
 1. Uno **crea la liga** y le sale un código de 6 letras (por ejemplo `MFMCH2`).
-2. Los demás **se unen con el código** (Bienvenida → Liga online con amigos).
+2. Los demás **se unen con el código** (Inicio → Liga con amigos).
 3. Cuando estáis todos, quien la creó pulsa **Empezar la liga**. Empieza en la
    próxima jornada real de LaLiga y ya no se puede unir nadie más.
 4. Cada uno guarda su 11 y lo puede cambiar hasta que empieza el primer partido
@@ -25,6 +25,25 @@ mismos datos de LaLiga, así que a todos les sale lo mismo.
    **provisionales** (con borde rojo) y el marcador del duelo va con ellos; al
    terminar el partido pasan a definitivos. Al acabar la jornada real se pasa
    sola a la siguiente.
+
+### Liga pública
+
+*Inicio → Liga pública → Buscar liga* te mete en una liga de como mucho 20 que
+empieza en la próxima jornada real: la más llena que tenga sitio o, si no hay,
+una nueva. No hay sala de espera: puede entrar gente hasta el cierre de esa
+jornada (el servidor no deja entrar después ni pasar de 20), así que hasta
+entonces el rival es provisional. Con impares, cada jornada descansa uno.
+
+### Foto de la semana
+
+Pestaña **Fotos** de cada liga online. Cada uno sube hasta 2 imágenes por
+jornada (la app las reduce a 1080 px en JPEG; el servidor admite hasta 750 KB)
+y vota una de los demás. La semana va del cierre de una jornada al de la
+siguiente; al acabar, la más votada sale en el inicio y en la pestaña Jornada.
+Las imágenes se guardan en Firestore (Cloud Storage necesitaría el plan Blaze).
+Las reglas impiden subir fuera de plazo, más de 2, votar la tuya, votar en otra
+jornada o borrar fotos de otros. Denunciar oculta la foto para quien denuncia y,
+con suficientes denuncias, para todos.
 
 Se juega desde la **APK de Android**, la **app de Windows** o el **navegador**
 (móvil u ordenador, también iPhone): todos en la misma liga.

@@ -152,8 +152,10 @@ class DatosLiga {
     return jornadas.length;
   }
 
-  DateTime inicioJornada(int n) =>
-      jornadas[n - 1].map((p) => p.fecha).reduce((a, b) => a.isBefore(b) ? a : b);
+  /// Cuándo empieza la jornada [n] (y se cierra el 11): su primer partido,
+  /// sin contar los adelantados semanas antes (p. ej. por la Supercopa), que
+  /// harían que la jornada se cerrara antes que las anteriores.
+  DateTime inicioJornada(int n) => inicioDeFechas([for (final p in jornadas[n - 1]) p.fecha]);
 
   /// Puntos de todos los jugadores en la jornada [n].
   PuntosJornada puntosDeJornada(int n, [ReglasPuntuacion reglas = const ReglasPuntuacion()]) {
@@ -280,4 +282,12 @@ class DatosLiga {
       plantillas: m['plantillas'] == null ? null : DateTime.parse(m['plantillas'] as String),
     );
   }
+}
+
+/// El primer partido del bloque principal de una jornada: el más temprano de
+/// los que se juegan como mucho 4 días antes de la mediana.
+DateTime inicioDeFechas(List<DateTime> fechas) {
+  final orden = [...fechas]..sort();
+  final limite = orden[orden.length ~/ 2].subtract(const Duration(days: 4));
+  return orden.firstWhere((f) => !f.isBefore(limite));
 }

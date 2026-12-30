@@ -5,6 +5,7 @@
 //   firebase emulators:exec --only auth,firestore --project demo-liga \
 //     "cd motor && FIREBASE_EMULADOR='127.0.0.1:9099|127.0.0.1:8080' dart test test/firebase_test.dart"
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:motor/motor.dart';
 import 'package:test/test.dart';
@@ -15,6 +16,97 @@ void main() {
   FirebaseRest nuevo() => FirebaseRest(apiKey: 'prueba', projectId: 'demo-liga', emulador: emulador);
 
   group('Firebase (emulador)', skip: emulador == null ? 'sin FIREBASE_EMULADOR' : null, () {
+    test('ligas públicas: hasta 20 y solo antes de su primera jornada', () async {
+      final inicio = 30 + DateTime.now().microsecond % 8; // para no chocar con otras pruebas
+      final cierres = {
+        for (var j = inicio; j <= 38; j++) j: DateTime.now().toUtc().add(Duration(seconds: j == inicio ? 25 : 3600 * j)),
+      };
+      final primero = nuevo();
+      final a = await primero.unirseAPublica('Ana', inicio: inicio, semilla: 3, cierres: cierres);
+      expect(a.publica, isTrue);
+      expect(a.jugando, isTrue);
+      // Otros 19 entran en la misma; el 21 ya va a otra.
+      for (var i = 2; i <= 20; i++) {
+        final l = await nuevo().unirseAPublica('Ana', inicio: inicio, semilla: 9, cierres: cierres);
+        expect(l.codigo, a.codigo, reason: 'jugador $i');
+      }
+      final llena = (await primero.leerLiga(a.codigo))!;
+      expect(llena.miembros, hasLength(20));
+      expect(llena.miembros.values.toSet(), hasLength(20), reason: 'nombres sin repetir');
+      final otra = await nuevo().unirseAPublica('Luis', inicio: inicio, semilla: 9, cierres: cierres);
+      expect(otra.codigo, isNot(a.codigo));
+      // Saltarse el límite a mano tampoco se puede.
+      await expectLater(nuevo().unirse(a.codigo, 'Pepe'), throwsA(isA<ErrorServidor>()));
+      // Nadie la puede "empezar" ni cambiar.
+      await expectLater(primero.empezarLiga(otra.codigo, inicio: 1, semilla: 1, cierres: cierres),
+          throwsA(isA<ErrorServidor>()));
+      // Se puede guardar el 11 sin que nadie la empiece.
+      await primero.guardarAlineacion(a, inicio, [1, 2, 3]);
+      // Cuando empieza su primera jornada ya no entra nadie.
+      final tarde = nuevo();
+      await tarde.entrar();
+      final espera = cierres[inicio]!.difference(DateTime.now()) + const Duration(seconds: 1);
+      if (!espera.isNegative) await Future<void>.delayed(espera);
+      await expectLater(tarde.unirse(otra.codigo, 'Tarde'), throwsA(isA<ErrorServidor>()));
+      final nueva = await tarde.unirseAPublica('Tarde', inicio: inicio, semilla: 1, cierres: cierres);
+      expect(nueva.codigo, isNot(otra.codigo));
+    });
+
+    test('foto de la semana: subir, votar, denunciar y cerrar la votación', () async {
+      final ana = nuevo(), luis = nuevo(), intruso = nuevo();
+      final uidAna = await ana.entrar();
+      final uidLuis = await luis.entrar();
+      await intruso.entrar();
+      final creada = await ana.crearLiga(nombreLiga: 'Memes', miNombre: 'Ana');
+      await luis.unirse(creada.codigo, 'Luis');
+      final ahora = DateTime.now().toUtc();
+      final liga = await ana.empezarLiga(creada.codigo, inicio: 1, semilla: 1, cierres: {
+        1: ahora.subtract(const Duration(days: 1)),
+        2: ahora.add(const Duration(seconds: 6)),
+      });
+      expect(liga.semanaEn(DateTime.now()), 1);
+      final img = Uint8List.fromList(List.generate(2000, (i) => i % 256));
+      await ana.subirFoto(liga, 1, img);
+      await ana.subirFoto(liga, 1, img);
+      await expectLater(ana.subirFoto(liga, 1, img), throwsA(predicate((e) => '$e'.contains('Ya has subido'))));
+      await luis.subirFoto(liga, 1, Uint8List.fromList([1, 2, 3]));
+      await expectLater(intruso.subirFoto(liga, 1, img), throwsA(isA<ErrorServidor>()));
+      await expectLater(intruso.leerSemana(liga.codigo, 1), throwsA(isA<ErrorServidor>()));
+
+      var semana = await luis.leerSemana(liga.codigo, 1);
+      expect(semana.fotos, hasLength(3));
+      final deAna = semana.fotos.where((f) => f.uid == uidAna).toList();
+      expect(deAna.first.imagen, img);
+      expect(deAna.first.fecha.difference(DateTime.now()).inMinutes.abs(), lessThan(5));
+      final deLuis = semana.fotos.firstWhere((f) => f.uid == uidLuis);
+
+      // Votar: la tuya no; se puede cambiar el voto.
+      await expectLater(ana.votar(liga, 1, deAna.first.id), throwsA(isA<ErrorServidor>()));
+      await ana.votar(liga, 1, deLuis.id);
+      await luis.votar(liga, 1, deAna.first.id);
+      await luis.votar(liga, 1, deAna.last.id);
+      semana = await ana.leerSemana(liga.codigo, 1);
+      expect(semana.votos, {uidAna: deLuis.id, uidLuis: deAna.last.id});
+      // Empate a 1: gana la que se subió antes (la de Ana).
+      expect(semana.ganadora(2)!.id, deAna.last.id);
+
+      // Con 2 en la liga, una denuncia la oculta.
+      await ana.denunciar(liga, 1, deLuis.id);
+      semana = await luis.leerSemana(liga.codigo, 1);
+      expect(semana.oculta(deLuis.id, 2), isTrue);
+      expect(semana.ganadora(2)!.id, deAna.last.id);
+
+      // Borrar: solo las tuyas.
+      await expectLater(luis.borrarFoto(liga.codigo, deAna.first.id), throwsA(isA<ErrorServidor>()));
+      await ana.borrarFoto(liga.codigo, deAna.first.id);
+
+      // Acabada la semana ya no se vota ni se sube.
+      await Future<void>.delayed(const Duration(seconds: 7));
+      await expectLater(ana.votar(liga, 1, deAna.last.id), throwsA(isA<ErrorServidor>()));
+      await expectLater(luis.subirFoto(liga, 1, img), throwsA(isA<ErrorServidor>()));
+      expect(liga.semanaEn(DateTime.now()), 2);
+    });
+
     test('cuentas con correo: registrarse, entrar en otro móvil y recuperar la liga', () async {
       final correo = 'ana${DateTime.now().microsecondsSinceEpoch}@ejemplo.com';
       String? sesionGuardada;
@@ -26,7 +118,7 @@ void main() {
       expect(await movil.registrarse(correo, 'secreta1'), sinCorreo);
       expect(movil.correo, correo);
       final liga = await movil.crearLiga(nombreLiga: 'Con cuenta', miNombre: 'Ana');
-      await movil.guardarMiLiga(liga.codigo);
+      await movil.guardarMisLigas([liga.codigo]);
 
       // La sesión guardada en el móvil recuerda el correo.
       final reabierta = FirebaseRest(apiKey: 'prueba', projectId: 'demo-liga', emulador: emulador, sesion: sesionGuardada);
@@ -38,13 +130,13 @@ void main() {
       await expectLater(otro.iniciarSesion(correo, 'mala123'),
           throwsA(predicate((e) => '$e' == 'Correo o contraseña incorrectos.')));
       expect(await otro.iniciarSesion(correo.toUpperCase(), 'secreta1'), sinCorreo);
-      expect(await otro.leerMiLiga(), liga.codigo);
+      expect(await otro.leerMisLigas(), [liga.codigo]);
 
       // Nadie más puede usar ese correo ni ve tu liga.
       final pepe = nuevo();
       await expectLater(pepe.registrarse(correo, 'otra123'), throwsA(predicate((e) => '$e'.contains('Ya hay una cuenta'))));
       await expectLater(pepe.registrarse('pepe@ejemplo.com', '123'), throwsA(predicate((e) => '$e'.contains('6 caracteres'))));
-      expect(await pepe.leerMiLiga(), isNull);
+      expect(await pepe.leerMisLigas(), isEmpty);
       await pepe.recuperarContrasena(correo);
       await otro.cerrarSesion();
       expect(otro.correo, isNull);

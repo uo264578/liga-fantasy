@@ -2,24 +2,18 @@ import 'package:material_ui/material_ui.dart';
 
 import 'datos/auto.dart';
 import 'datos/laliga.dart';
-import 'estado/partida.dart';
+import 'estado/mis_ligas.dart';
 import 'online/config.dart';
-import 'pantallas/online.dart';
-import 'pantallas/bienvenida.dart';
-import 'pantallas/album.dart';
-import 'pantallas/alineacion.dart';
-import 'pantallas/clasificacion.dart';
-import 'pantallas/normas.dart';
-import 'pantallas/jornada.dart';
+import 'pantallas/inicio.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await cargarDatosLiga();
-  final partida = Partida(servidor: await crearServidor());
-  await partida.cargar();
-  runApp(LigaFantasyApp(partida));
+  final misLigas = MisLigas(servidor: await crearServidor());
+  await misLigas.cargar();
+  runApp(LigaFantasyApp(misLigas));
   // Resultados y puntos al momento mientras la app está abierta.
-  ActualizadorAuto(partida).empezar();
+  ActualizadorAuto(misLigas).empezar();
 }
 
 const colorFondo = Color(0xFF111827);
@@ -30,8 +24,8 @@ const colorRojo = Color(0xFFD64545);
 const titulo = TextStyle(fontFamily: 'Lilita');
 
 class LigaFantasyApp extends StatelessWidget {
-  const LigaFantasyApp(this.partida, {super.key});
-  final Partida partida;
+  const LigaFantasyApp(this.misLigas, {super.key});
+  final MisLigas misLigas;
 
   @override
   Widget build(BuildContext context) {
@@ -64,53 +58,7 @@ class LigaFantasyApp extends StatelessWidget {
           ),
         ),
       ),
-      home: Inicio(partida),
-    );
-  }
-}
-
-class Inicio extends StatefulWidget {
-  const Inicio(this.partida, {super.key});
-  final Partida partida;
-
-  @override
-  State<Inicio> createState() => _InicioState();
-}
-
-class _InicioState extends State<Inicio> {
-  int pestana = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: widget.partida,
-      builder: (context, _) {
-        final p = widget.partida;
-        if (p.esOnline && !p.empezada) return SalaEspera(p);
-        if (!p.empezada) return Bienvenida(p);
-        final pantallas = [
-          PantallaAlineacion(p, irAJornada: () => setState(() => pestana = 1)),
-          PantallaJornada(p, irAAlineacion: () => setState(() => pestana = 0)),
-          PantallaAlbum(p),
-          PantallaClasificacion(p),
-          const PantallaNormas(),
-        ];
-        return Scaffold(
-          body: SafeArea(child: pantallas[pestana]),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: pestana,
-            onDestinationSelected: (i) => setState(() => pestana = i),
-            backgroundColor: colorPanel,
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.sports_soccer), label: 'Alineación'),
-              NavigationDestination(icon: Icon(Icons.flash_on), label: 'Jornada'),
-              NavigationDestination(icon: Icon(Icons.collections_bookmark), label: 'Álbum'),
-              NavigationDestination(icon: Icon(Icons.emoji_events), label: 'Clasificación'),
-              NavigationDestination(icon: Icon(Icons.menu_book), label: 'Normas'),
-            ],
-          ),
-        );
-      },
+      home: PantallaInicio(misLigas),
     );
   }
 }

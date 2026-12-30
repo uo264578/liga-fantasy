@@ -224,4 +224,12 @@ void main() {
       expect(presupuestoDe(fila, const ConfigLiga(), 20), 100 + 6 + 20);
     });
   });
+
+  test('un partido adelantado semanas antes no adelanta el cierre de la jornada', () {
+    final normal = [for (var d = 0; d < 9; d++) DateTime.utc(2027, 2, 13 + d ~/ 4, 14 + d)];
+    expect(inicioDeFechas(normal), DateTime.utc(2027, 2, 13, 14));
+    expect(inicioDeFechas([DateTime.utc(2026, 12, 2, 18), ...normal]), DateTime.utc(2027, 2, 13, 14));
+    // Un viernes por la noche sí cuenta (está en el bloque).
+    expect(inicioDeFechas([DateTime.utc(2027, 2, 12, 20), ...normal]), DateTime.utc(2027, 2, 12, 20));
+  });
 }

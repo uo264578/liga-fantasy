@@ -21,25 +21,42 @@ class PantallaNormas extends StatelessWidget {
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
       Text('Normas', style: titulo.copyWith(fontSize: 26)),
       const SizedBox(height: 4),
-      const Text('Fantasy de LaLiga: cada jornada te enfrentas a un amigo con tu 11 y suman los puntos '
+      const Text('Fantasy de LaLiga: cada jornada te enfrentas a un rival con tu 11 y suman los puntos '
           'que hagan esos futbolistas en sus partidos de verdad.',
           style: TextStyle(color: Colors.white70)),
       _Seccion('La liga', Icons.emoji_events, [
-        'Liga privada entre amigos. Cada jornada juegas un duelo contra uno de ellos.',
+        'Cada jornada juegas un duelo contra otro equipo de tu liga. Si sois impares, cada jornada descansa uno.',
         'Gana el duelo quien sume más puntos con su 11: victoria ${cfg.puntosVictoria} puntos, '
             'empate ${cfg.puntosEmpate}, derrota ${cfg.puntosDerrota}.',
         'Se juegan varias vueltas y el siguiente rival no se sabe hasta que acaba la jornada anterior.',
         'Desempate en la clasificación: los puntos fantasy conseguidos en total.',
-        'Liga online: se crea una liga y los demás se unen con su código. Nadie ve el 11 de los demás '
-            'hasta que empieza la jornada.',
-        'Para la liga online necesitas una cuenta con tu correo: con ella la recuperas en otro móvil o navegador.',
+        'Puedes jugar varias ligas a la vez. Cada una tiene su presupuesto, su álbum y su 11.',
+      ]),
+      _Seccion('Modos', Icons.groups, [
+        'Liga con amigos: uno crea la liga y los demás se unen con su código. Empieza cuando la '
+            'empieza quien la creó, en la próxima jornada de LaLiga.',
+        'Liga pública: contra gente que no conoces, hasta ${LigaOnline.maxPublica} equipos. Te metemos en una '
+            'que empieza en la próxima jornada; puede entrar gente hasta que empieza, así que el rival de la '
+            'primera jornada no es fijo hasta entonces.',
+        'Contra la máquina: tú contra 9 rivales que eligen su 11 al azar, en directo.',
+        'Modo prueba (temporal): desde la jornada 1, con los partidos ya jugados, para probar el juego.',
+        'En las ligas online nadie ve el 11 de los demás hasta que empieza la jornada. Necesitas una '
+            'cuenta con tu correo: con ella recuperas tus ligas en otro móvil o navegador.',
+      ]),
+      _Seccion('Foto de la semana', Icons.photo_library, [
+        'En las ligas online cada uno puede subir hasta ${SemanaFotos.maxPorPersona} fotos o memes por jornada y votar '
+            'su favorita de los demás (un voto, que puedes cambiar).',
+        'Se vota hasta que empieza la siguiente jornada. La más votada sale en el inicio y arriba de la '
+            'pestaña Jornada durante la semana siguiente. Si empatan, gana la que se subió antes.',
+        'Sube solo cosas que todos puedan ver. Si una foto no debería estar, denúnciala: tú dejas de verla '
+            'y con varias denuncias se oculta para todos.',
       ]),
       _Seccion('Tu 11', Icons.sports_soccer, [
         '1 portero, de 3 a 5 defensas, de 3 a 5 medios y de 1 a 3 delanteros: '
             '${formacionesValidas.map((f) => f.nombre).join(', ')}.',
         'Cada jornada eliges un 11 nuevo sin pasarte del presupuesto. No hay mercado ni suplentes: '
             'si un jugador no juega, suma 0.',
-        'Puedes llevar a los mismos jugadores que tus amigos.',
+        'Puedes llevar a los mismos jugadores que tus rivales.',
         'Solo se pueden alinear jugadores de la primera plantilla (dorsal del 1 al 25 o que ya hayan jugado en Liga).',
         'Guarda tu 11 y cámbialo las veces que quieras hasta que empiece el primer partido de la jornada. '
             'Entonces se juega el último 11 guardado. Si no guardaste ninguno, sumas 0.',

@@ -1,9 +1,7 @@
-import 'cuenta.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../estado/partida.dart';
 import '../main.dart';
-import 'bienvenida.dart';
 
 class PantallaClasificacion extends StatelessWidget {
   const PantallaClasificacion(this.partida, {super.key});
@@ -24,20 +22,15 @@ class PantallaClasificacion extends StatelessWidget {
             child: Text('Clasificación', overflow: TextOverflow.ellipsis, style: titulo.copyWith(fontSize: 26)),
           ),
         ),
-        PopupMenuButton<String>(
-          onSelected: (_) => _confirmarReinicio(context),
-          itemBuilder: (_) => const [PopupMenuItem(value: 'r', child: Text('Empezar liga nueva'))],
-        ),
       ]),
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
         child: Text(
-            '${partida.esOnline ? 'Liga online «${partida.online!.nombre}» · código ${partida.online!.codigo}. ' : 'Liga con 9 amigos de prueba (eligen su 11 al azar) y puntos de los partidos reales. '}'
+            '${partida.esOnline ? '${partida.esPublica ? 'Liga pública' : 'Liga online «${partida.online!.nombre}» · código ${partida.online!.codigo}'}. ' : 'Contra 9 rivales de la máquina (eligen su 11 al azar) y puntos de los partidos reales. '}'
             'Victoria ${Partida.config.puntosVictoria}, empate ${Partida.config.puntosEmpate}, '
             'derrota ${Partida.config.puntosDerrota}; cada punto da ${Partida.config.millonesPorPuntoLiga} M.',
             style: const TextStyle(color: Colors.white60)),
       ),
-      if (partida.esOnline) Padding(padding: const EdgeInsets.only(bottom: 12), child: CajaCuenta(partida)),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Row(children: [
@@ -83,27 +76,5 @@ class PantallaClasificacion extends StatelessWidget {
             style: TextStyle(color: Colors.white38, fontSize: 12)),
       ),
     ]);
-  }
-
-  void _confirmarReinicio(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('¿Empezar una liga nueva?'),
-        content: Text(partida.esOnline
-            ? 'Dejarás de ver la liga online en este móvil (los demás seguirán jugándola). Tu progreso de esta liga se borra.'
-            : 'Se borran los resultados, el álbum y tu alineación.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(context);
-              Navigator.push(context, MaterialPageRoute(builder: (_) => Bienvenida(partida, alTerminar: () => Navigator.pop(context))));
-            },
-            child: const Text('Sí'),
-          ),
-        ],
-      ),
-    );
   }
 }

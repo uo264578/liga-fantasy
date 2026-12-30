@@ -1,12 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liga_fantasy/datos/auto.dart';
 import 'package:liga_fantasy/datos/jugadores.dart';
 import 'package:liga_fantasy/datos/laliga.dart';
 import 'package:liga_fantasy/estado/bots.dart';
+import 'package:liga_fantasy/estado/mis_ligas.dart';
 import 'package:liga_fantasy/estado/partida.dart';
 import 'package:liga_fantasy/main.dart';
 import 'package:material_ui/material_ui.dart';
@@ -144,14 +146,14 @@ void main() {
       expect(p.puntosJugador(jugador), isNotNull, reason: 'provisionales');
       expect(p.desgloseJugador(jugador), isNotNull);
       expect(p.miResultado!.pendiente, p.miAlineacion.any((j) => j.equipoId == partido.localId || j.equipoId == partido.visitanteId) ||
-          p.alineacionDe(p.rival).any((j) => j.equipoId == partido.localId || j.equipoId == partido.visitanteId));
+          p.alineacionDe(p.rival!).any((j) => j.equipoId == partido.localId || j.equipoId == partido.visitanteId));
       expect(p.puedeAvanzar, isFalse);
     });
 
     test('se actualiza solo: cada 2 minutos con partidos y cada hora sin ellos', () async {
       var llamadas = 0;
       var ahora = reales.generado.add(const Duration(minutes: 1));
-      final p = Partida()..reloj = (() => ahora);
+      final p = MisLigas(reloj: () => ahora);
       final auto = ActualizadorAuto(p, actualizar: ({progreso, ligero = false}) async {
         expect(ligero, isTrue);
         llamadas++;
@@ -160,10 +162,10 @@ void main() {
       expect(llamadas, 0, reason: 'los datos son de hace 1 minuto');
       ahora = ahora.add(const Duration(minutes: 30));
       await auto.comprobar();
-      expect(llamadas, p.hayPartidosAhora ? 1 : 0);
+      expect(llamadas, hayPartidosEn(ahora) ? 1 : 0);
 
       usarDatos(conPartidoEnJuego());
-      expect(p.hayPartidosAhora, isTrue);
+      expect(hayPartidosEn(ahora), isTrue);
       ahora = ahora.add(const Duration(minutes: 3));
       await auto.comprobar();
       final tras = llamadas;
@@ -233,46 +235,158 @@ void main() {
       await expectLater(servidorLuis.guardarAlineacion(luis.online!, luis.jornadaLaLiga, [1]), throwsA(isA<ErrorServidor>()));
     });
 
-    test('con cuenta de correo se recupera la liga y el 11 en otro móvil', () async {
+    test('con cuenta de correo se recuperan las ligas y el 11 en otro móvil', () async {
+      SharedPreferences.setMockInitialValues({});
       final servidorAna = ServidorMemoria('uid-ana');
-      final ana = Partida(servidor: servidorAna);
-      final luis = Partida(servidor: servidorAna.otro('uid-luis'));
+      final ana = MisLigas(servidor: servidorAna);
+      await ana.cargar();
+      final luis = MisLigas(servidor: servidorAna.otro('uid-luis'));
+      await luis.registrarse('luis@ejemplo.com', 'secreta1');
       await ana.registrarse('Ana@Ejemplo.com', 'secreta1');
       expect(ana.correo, 'ana@ejemplo.com');
-      await ana.crearLigaOnline(nombreLiga: 'Amigos', miNombre: 'Ana');
-      await luis.unirseOnline(ana.online!.codigo, 'Luis');
-      await ana.empezarLigaOnline();
-      ana.autocompletar();
-      ana.guardarAlineacion();
+      final amigos = await ana.crearAmigos(nombreLiga: 'Amigos', miNombre: 'Ana');
+      await luis.unirseAmigos(amigos.online!.codigo, 'Luis');
+      await amigos.empezarLigaOnline();
+      amigos.autocompletar();
+      amigos.guardarAlineacion();
       await Future<void>.delayed(Duration.zero);
+      final publica = await ana.unirsePublica('Ana');
+      expect(publica.esPublica, isTrue);
+      ana.empezarLocal(directo: true);
+      expect(ana.ligas, hasLength(3));
+      expect(ana.empezarLocal(directo: true), same(ana.deModo(ModoLiga.maquina)), reason: 'solo una contra la máquina');
 
-      // Móvil nuevo: contraseña mala y luego la buena.
-      final nuevo = Partida(servidor: servidorAna.otro('uid-movil-nuevo'));
+      // Se guardan en el móvil: al abrir la app siguen ahí.
+      await Future<void>.delayed(Duration.zero);
+      final otraVez = MisLigas(servidor: servidorAna);
+      await otraVez.cargar();
+      expect(otraVez.ligas.map((p) => p.modo).toSet(), {ModoLiga.amigos, ModoLiga.publica, ModoLiga.maquina});
+      expect(otraVez.conCodigo(amigos.online!.codigo)!.guardada, amigos.guardada);
+
+      // Móvil nuevo (sin nada guardado): contraseña mala y luego la buena.
+      SharedPreferences.setMockInitialValues({});
+      final nuevo = MisLigas(servidor: servidorAna.otro('uid-movil-nuevo'));
+      await nuevo.cargar();
       await expectLater(nuevo.iniciarSesion('ana@ejemplo.com', 'mala'), throwsA(isA<ErrorServidor>()));
-      expect(nuevo.esOnline, isFalse);
+      expect(nuevo.ligas, isEmpty);
       await nuevo.iniciarSesion('ana@ejemplo.com', 'secreta1');
-      expect(nuevo.esOnline, isTrue);
-      expect(nuevo.miUid, 'uid-ana');
-      expect(nuevo.yo, 'Ana');
-      expect(nuevo.empezada, isTrue);
-      expect(nuevo.guardada, ana.guardada, reason: 'recupera el 11 guardado');
-      expect(nuevo.miAlineacion.map((j) => j.id).toSet(), ana.guardada!.toSet());
+      expect(nuevo.ligas.map((p) => p.online?.codigo).toSet(), {amigos.online!.codigo, publica.online!.codigo},
+          reason: 'las online sí; la de la máquina es de cada móvil');
+      final recuperada = nuevo.conCodigo(amigos.online!.codigo)!;
+      expect(recuperada.miUid, 'uid-ana');
+      expect(recuperada.yo, 'Ana');
+      expect(recuperada.empezada, isTrue);
+      expect(recuperada.guardada, amigos.guardada, reason: 'recupera el 11 guardado');
 
       // Y después del cierre ve lo mismo que en el móvil de siempre.
-      final despues = ana.cierre!.add(const Duration(minutes: 5));
+      final despues = amigos.cierre!.add(const Duration(minutes: 5));
       servidorAna.ahora = () => despues;
-      ana.reloj = () => despues;
-      nuevo.reloj = () => despues;
-      (nuevo.servidor! as ServidorMemoria).ahora = () => despues;
-      await ana.sincronizar();
-      await nuevo.sincronizar();
-      expect(nuevo.cerradas, ana.cerradas);
-      expect(nuevo.album, ana.album);
+      amigos.reloj = () => despues;
+      recuperada.reloj = () => despues;
+      (recuperada.servidor! as ServidorMemoria).ahora = () => despues;
+      await amigos.sincronizar();
+      await recuperada.sincronizar();
+      expect(recuperada.cerradas, amigos.cerradas);
+      expect(recuperada.album, amigos.album);
 
-      // Cerrar sesión: deja de verse la liga en ese móvil.
+      // Cerrar sesión: dejan de verse las ligas online en ese móvil.
       await nuevo.cerrarSesion();
-      expect(nuevo.esOnline, isFalse);
+      expect(nuevo.ligas, isEmpty);
       expect(nuevo.conCuenta, isFalse);
+
+    });
+
+    test('liga pública: entra cualquiera hasta que empieza; con impares uno descansa', () async {
+      final s = ServidorMemoria('a');
+      final ahora = DateTime.now();
+      s.ahora = () => ahora;
+      final jugadores = [for (final n in ['A', 'B', 'C']) Partida(servidor: s.otro('uid-$n'))..reloj = () => ahora];
+      for (final (i, p) in jugadores.indexed) {
+        await p.unirseAPublicaOnline(['Ana', 'Bea', 'Cris'][i]);
+      }
+      final codigo = jugadores.first.online!.codigo;
+      expect(jugadores.every((p) => p.online!.codigo == codigo), isTrue);
+      for (final p in jugadores) {
+        await p.sincronizar();
+        expect(p.empezada, isTrue, reason: 'sin sala de espera');
+      }
+      final a = jugadores.first;
+      expect(a.participantes, ['Ana', 'Bea', 'Cris']);
+      expect(a.rivalProvisional, isTrue);
+      // Con 3, en cada jornada uno descansa; en una vuelta, cada uno una vez.
+      final descansan = {for (var j = 1; j <= 3; j++) a.calendario!.jornada(j).descansa};
+      expect(descansan, {'Ana', 'Bea', 'Cris'});
+      for (final p in jugadores) {
+        p.autocompletar();
+        p.guardarAlineacion();
+      }
+      await Future<void>.delayed(Duration.zero);
+      // Empieza la jornada: ya no entra nadie y los rivales son fijos.
+      final despues = a.cierre!.add(const Duration(minutes: 1));
+      s.ahora = () => despues;
+      for (final p in jugadores) {
+        p.reloj = () => despues;
+        (p.servidor! as ServidorMemoria).ahora = () => despues;
+        await p.sincronizar();
+        expect(p.cerrada, isTrue);
+        expect(p.rivalProvisional, isFalse);
+      }
+      final tarde = Partida(servidor: s.otro('uid-tarde'))..reloj = () => despues;
+      (tarde.servidor! as ServidorMemoria).ahora = () => despues;
+      await tarde.unirseAPublicaOnline('Tarde');
+      expect(tarde.online!.codigo, isNot(codigo), reason: 'la otra ya había empezado');
+      expect(tarde.textoRival, 'Esperando rivales');
+      expect(a.cerradas[1]!.keys.toSet(), {'Ana', 'Bea', 'Cris'});
+      expect(a.resultadosDe(1), hasLength(1));
+    });
+
+    test('foto de la semana: subir, votar y la ganadora sale la semana siguiente', () async {
+      final s = ServidorMemoria('uid-ana');
+      final ana = Partida(servidor: s);
+      final luis = Partida(servidor: s.otro('uid-luis'));
+      final eva = Partida(servidor: s.otro('uid-eva'));
+      await ana.crearLigaOnline(nombreLiga: 'Memes', miNombre: 'Ana');
+      await luis.unirseOnline(ana.online!.codigo, 'Luis');
+      await eva.unirseOnline(ana.online!.codigo, 'Eva');
+      await ana.empezarLigaOnline();
+      final todos = [ana, luis, eva];
+      for (final p in todos) {
+        await p.sincronizar();
+      }
+      final semana = ana.semanaActual;
+      expect(ana.finVotacion, ana.online!.cierres[semana + 1]);
+      await ana.subirFoto(Uint8List.fromList([1, 2, 3]));
+      await luis.subirFoto(Uint8List.fromList([4, 5, 6]));
+      await luis.subirFoto(Uint8List.fromList([7]));
+      await expectLater(luis.subirFoto(Uint8List.fromList([8])), throwsA(isA<ErrorServidor>()));
+      await eva.cargarFotos();
+      expect(eva.fotosVisibles, hasLength(3));
+      final deAna = eva.fotosVisibles.firstWhere((f) => f.uid == 'uid-ana');
+      final deLuis = eva.fotosVisibles.firstWhere((f) => f.uid == 'uid-luis');
+      await expectLater(ana.votarFoto(deAna.id), throwsA(isA<ErrorServidor>()), reason: 'la tuya no');
+      await eva.votarFoto(deAna.id);
+      await luis.votarFoto(deAna.id);
+      await ana.votarFoto(deLuis.id);
+      expect(eva.miVoto, deAna.id);
+      // Eva denuncia una de Luis: ella ya no la ve.
+      final otraDeLuis = eva.fotosVisibles.firstWhere((f) => f.uid == 'uid-luis' && f.id != deLuis.id);
+      await eva.denunciarFoto(otraDeLuis.id);
+      expect(eva.fotosVisibles.map((f) => f.id), isNot(contains(otraDeLuis.id)));
+      expect(ana.fotoDeLaSemana, isNull, reason: 'todavía no ha acabado la semana');
+
+      // Empieza la jornada siguiente: gana la de Ana y sale en el inicio.
+      final despues = ana.finVotacion!.add(const Duration(minutes: 1));
+      s.ahora = () => despues;
+      for (final p in todos) {
+        p.reloj = () => despues;
+        (p.servidor! as ServidorMemoria).ahora = () => despues;
+        await p.cargarFotos();
+      }
+      expect(ana.semanaActual, semana + 1);
+      expect(luis.fotoDeLaSemana?.id, deAna.id);
+      expect(luis.semanaAnterior!.votosDe(deAna.id), 2);
+      await expectLater(eva.votarFoto(deLuis.id), throwsA(isA<ErrorServidor>()), reason: 'votación cerrada');
+      expect(eva.fotosVisibles, isEmpty, reason: 'semana nueva, sin fotos');
     });
 
     test('un 11 que no cabe en el presupuesto no puntúa', () async {
@@ -305,12 +419,15 @@ void main() {
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
 
-    final partida = Partida();
-    await partida.cargar();
-    await tester.pumpWidget(LigaFantasyApp(partida));
-    expect(find.text('Repetir la temporada'), findsOneWidget);
-    await tester.tap(find.text('Repetir la temporada'));
+    final misLigas = MisLigas();
+    await misLigas.cargar();
+    await tester.pumpWidget(LigaFantasyApp(misLigas));
+    for (final m in ModoLiga.values) {
+      expect(find.text(m.titulo), findsOneWidget);
+    }
+    await tester.tap(find.text('Modo prueba'));
     await tester.pumpAndSettle();
+    final partida = misLigas.ligas.single;
 
     expect(find.text('Jornada 1'), findsOneWidget);
     await tester.tap(find.text('Rellenar'));

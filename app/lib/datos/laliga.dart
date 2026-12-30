@@ -72,3 +72,20 @@ Future<void> actualizarDatosLiga({void Function(String)? progreso, bool ligero =
     cliente.close();
   }
 }
+
+/// Hay algún partido de LaLiga en juego o a punto de empezar (para
+/// actualizar a menudo).
+bool hayPartidosEn(DateTime ahora) {
+  for (final j in datosLiga.jornadas) {
+    for (final p in j) {
+      if (p.estado == EstadoPartidoReal.enJuego) return true;
+      if (p.estado == EstadoPartidoReal.porJugar &&
+          !datosLiga.estadisticas.containsKey(p.id) &&
+          p.fecha.isBefore(ahora.add(const Duration(minutes: 5))) &&
+          p.fecha.isAfter(ahora.subtract(const Duration(hours: 3)))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}

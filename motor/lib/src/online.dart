@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -14,7 +15,36 @@ class LigaOnline {
     this.inicio = 1,
     this.semilla = 0,
     this.cierres = const {},
+    this.publica = false,
   });
+
+  /// Liga pública: entra cualquiera (hasta [maxPublica]) mientras no haya
+  /// empezado su primera jornada. No tiene sala de espera ni la empieza nadie.
+  final bool publica;
+  static const maxPublica = 20;
+
+  /// Ya se juega: empezada por quien la creó, o pública.
+  bool get jugando => empezada || publica;
+
+  /// En una pública todavía puede entrar gente (y cambiar los rivales).
+  bool abiertaEn(DateTime ahora) {
+    final c = cierres[inicio];
+    return publica && miembros.length < maxPublica && c != null && ahora.isBefore(c);
+  }
+
+  /// Semana de fotos en curso: la última jornada de LaLiga que ya ha
+  /// empezado (o la primera de la liga si aún no ha empezado ninguna).
+  int semanaEn(DateTime ahora) {
+    var s = inicio;
+    for (final e in cierres.entries) {
+      if (!ahora.isBefore(e.value) && e.key > s) s = e.key;
+    }
+    return s;
+  }
+
+  /// Hasta cuándo se suben fotos y se vota en la semana [j]: hasta que
+  /// empieza la jornada siguiente (la última, una semana más).
+  DateTime? finSemana(int j) => cierres[j + 1] ?? cierres[j]?.add(const Duration(days: 7));
 
   /// Código para invitar (también es el id del documento).
   final String codigo;
@@ -42,6 +72,59 @@ class LigaOnline {
   String? uidDe(String nombre) => miembros.entries.where((e) => e.value == nombre).firstOrNull?.key;
 }
 
+/// Una foto (meme) subida a la liga para la foto de la semana.
+class FotoLiga {
+  const FotoLiga({required this.id, required this.uid, required this.jornada, required this.imagen, required this.fecha});
+  final String id;
+  final String uid;
+  final int jornada;
+  final Uint8List imagen;
+  final DateTime fecha;
+}
+
+/// Las fotos, votos y denuncias de una semana.
+class SemanaFotos {
+  const SemanaFotos({required this.jornada, this.fotos = const [], this.votos = const {}, this.denuncias = const {}});
+  final int jornada;
+  final List<FotoLiga> fotos;
+
+  /// uid -> foto votada (un voto por persona; se puede cambiar).
+  final Map<String, String> votos;
+
+  /// foto -> quién la ha denunciado.
+  final Map<String, Set<String>> denuncias;
+
+  /// Fotos que se suben como máximo por persona y semana.
+  static const maxPorPersona = 2;
+
+  /// Con estas denuncias una foto se oculta para todos: 3, o la mitad de la
+  /// liga si es pequeña.
+  static int umbralDenuncias(int miembros) => min(3, max(1, (miembros / 2).ceil()));
+
+  bool oculta(String fotoId, int miembros) => (denuncias[fotoId]?.length ?? 0) >= umbralDenuncias(miembros);
+
+  int votosDe(String fotoId) => votos.values.where((f) => f == fotoId).length;
+
+  List<FotoLiga> visibles(int miembros) => [
+        for (final f in fotos)
+          if (!oculta(f.id, miembros)) f,
+      ]..sort((a, b) => a.fecha.compareTo(b.fecha));
+
+  /// La foto con más votos (al menos uno). Empate: la que se subió antes.
+  FotoLiga? ganadora(int miembros) {
+    FotoLiga? mejor;
+    var max = 0;
+    for (final f in visibles(miembros)) {
+      final v = votosDe(f.id);
+      if (v > max) {
+        max = v;
+        mejor = f;
+      }
+    }
+    return mejor;
+  }
+}
+
 /// Lo que necesita la app del servidor. [FirebaseRest] es el de verdad y
 /// [ServidorMemoria] uno de mentira para las pruebas.
 abstract class ServidorLiga {
@@ -65,9 +148,21 @@ abstract class ServidorLiga {
   /// Olvida la cuenta en este móvil.
   Future<void> cerrarSesion();
 
-  /// La liga en la que estás (para recuperarla al entrar en otro móvil).
-  Future<String?> leerMiLiga();
-  Future<void> guardarMiLiga(String? codigo);
+  /// Las ligas online en las que estás (para recuperarlas al entrar en otro móvil).
+  Future<List<String>> leerMisLigas();
+  Future<void> guardarMisLigas(List<String> codigos);
+
+  /// Te mete en una liga pública que empiece en la jornada [inicio] y tenga
+  /// sitio; si no hay ninguna, crea una nueva con esos [cierres].
+  Future<LigaOnline> unirseAPublica(String miNombre,
+      {required int inicio, required int semilla, required Map<int, DateTime> cierres});
+
+  /// Sube una foto a la semana [jornada] (como mucho [SemanaFotos.maxPorPersona]).
+  Future<void> subirFoto(LigaOnline liga, int jornada, Uint8List imagen);
+  Future<void> borrarFoto(String codigo, String fotoId);
+  Future<SemanaFotos> leerSemana(String codigo, int jornada);
+  Future<void> votar(LigaOnline liga, int jornada, String fotoId);
+  Future<void> denunciar(LigaOnline liga, int jornada, String fotoId);
 
   Future<LigaOnline> crearLiga({required String nombreLiga, required String miNombre});
 
@@ -145,6 +240,7 @@ Map<String, dynamic> aFirestore(Object? v) => switch (v) {
       null => {'nullValue': null},
       bool b => {'booleanValue': b},
       int i => {'integerValue': '$i'},
+      Uint8List b => {'bytesValue': base64Encode(b)},
       double d => {'doubleValue': d},
       String s => {'stringValue': s},
       DateTime t => {'timestampValue': t.toUtc().toIso8601String()},
@@ -164,6 +260,7 @@ Object? deFirestore(Map<String, dynamic> v) {
   if (v.containsKey('integerValue')) return int.parse('${v['integerValue']}');
   if (v.containsKey('doubleValue')) return (v['doubleValue'] as num).toDouble();
   if (v.containsKey('booleanValue')) return v['booleanValue'];
+  if (v.containsKey('bytesValue')) return base64Decode(v['bytesValue'] as String);
   if (v.containsKey('timestampValue')) return DateTime.parse(v['timestampValue'] as String).toUtc();
   if (v.containsKey('arrayValue')) {
     return [for (final x in (v['arrayValue']['values'] as List?) ?? const []) deFirestore(x as Map<String, dynamic>)];
@@ -185,6 +282,7 @@ Map<String, dynamic> ligaAFirestore(LigaOnline l) => camposFirestore({
       'inicio': l.inicio,
       'semilla': l.semilla,
       'cierres': {for (final e in l.cierres.entries) '${e.key}': e.value},
+      'publica': l.publica,
     });
 
 LigaOnline ligaDeCampos(String codigo, Map<String, Object?> c) => LigaOnline(
@@ -198,6 +296,15 @@ LigaOnline ligaDeCampos(String codigo, Map<String, Object?> c) => LigaOnline(
       cierres: {
         for (final e in ((c['cierres'] as Map?) ?? const {}).entries) int.parse('${e.key}'): e.value as DateTime,
       },
+      publica: c['publica'] == true,
+    );
+
+FotoLiga fotoDeCampos(String id, Map<String, Object?> c) => FotoLiga(
+      id: id,
+      uid: c['uid'] as String,
+      jornada: c['jornada'] as int,
+      imagen: c['imagen'] as Uint8List,
+      fecha: c['fecha'] as DateTime,
     );
 
 // ---------------------------------------------------------------------------
@@ -347,21 +454,169 @@ class FirebaseRest implements ServidorLiga {
   }
 
   @override
-  Future<String?> leerMiLiga() async {
+  Future<List<String>> leerMisLigas() async {
     final uid = await entrar();
     final r = await _pedir('GET', 'usuarios/$uid');
-    if (r.statusCode == 404) return null;
+    if (r.statusCode == 404) return [];
     if (r.statusCode != 200) throw ErrorServidor('No se pudo leer tu cuenta (${r.statusCode}): ${_mensaje(r)}');
-    return leerCampos(jsonDecode(r.body) as Map<String, dynamic>)['liga'] as String?;
+    final c = leerCampos(jsonDecode(r.body) as Map<String, dynamic>);
+    return {
+      ...[for (final x in (c['ligas'] as List?) ?? const []) '$x'],
+      if (c['liga'] is String) c['liga'] as String, // versión anterior: una sola liga
+    }.toList();
   }
 
   @override
-  Future<void> guardarMiLiga(String? codigo) async {
+  Future<void> guardarMisLigas(List<String> codigos) async {
     final uid = await entrar();
     final r = await _pedir('PATCH', 'usuarios/$uid', cuerpo: {
-      'fields': camposFirestore({'liga': codigo}),
+      'fields': camposFirestore({'ligas': codigos, 'liga': null}),
     });
-    if (r.statusCode != 200) throw ErrorServidor('No se pudo guardar tu liga (${r.statusCode}): ${_mensaje(r)}');
+    if (r.statusCode != 200) throw ErrorServidor('No se pudo guardar tus ligas (${r.statusCode}): ${_mensaje(r)}');
+  }
+
+  /// Consulta (runQuery) sobre una colección: [padre] es '' o 'ligas/ABC'.
+  Future<List<(String, Map<String, Object?>)>> _consulta(String padre, String coleccion, Map<String, Object> igual) async {
+    final filtros = [
+      for (final e in igual.entries)
+        {
+          'fieldFilter': {
+            'field': {'fieldPath': e.key},
+            'op': 'EQUAL',
+            'value': aFirestore(e.value),
+          },
+        },
+    ];
+    final r = await _pedir('POST', '$padre:runQuery', cuerpo: {
+      'structuredQuery': {
+        'from': [
+          {'collectionId': coleccion},
+        ],
+        'where': filtros.length == 1
+            ? filtros.first
+            : {
+                'compositeFilter': {'op': 'AND', 'filters': filtros},
+              },
+      },
+    });
+    if (r.statusCode != 200) throw ErrorServidor('No se pudo consultar $coleccion (${r.statusCode}): ${_mensaje(r)}');
+    return [
+      for (final x in jsonDecode(r.body) as List)
+        if ((x as Map)['document'] case final Map d)
+          ((d['name'] as String).split('/').last, leerCampos(d.cast<String, dynamic>())),
+    ];
+  }
+
+  @override
+  Future<LigaOnline> unirseAPublica(String miNombre,
+      {required int inicio, required int semilla, required Map<int, DateTime> cierres}) async {
+    final uid = await entrar();
+    final ahora = DateTime.now();
+    final candidatas = [
+      for (final (codigo, c) in await _consulta('', 'ligas', {'publica': true, 'inicio': inicio}))
+        ligaDeCampos(codigo, c),
+    ];
+    final mia = candidatas.where((l) => l.miembros.containsKey(uid)).firstOrNull;
+    if (mia != null) return mia;
+    // Primero las que tienen más gente, para llenarlas antes de abrir otra.
+    final abiertas = [
+      for (final l in candidatas)
+        if (l.abiertaEn(ahora.add(const Duration(seconds: 10)))) l,
+    ]..sort((a, b) => b.miembros.length.compareTo(a.miembros.length));
+    for (final l in abiertas) {
+      try {
+        return await unirse(l.codigo, miNombre);
+      } on ErrorServidor {
+        // Se ha llenado justo ahora: probar la siguiente.
+      }
+    }
+    for (var intento = 0; intento < 5; intento++) {
+      final codigo = codigoAleatorio();
+      final liga = LigaOnline(
+        codigo: codigo,
+        nombre: 'Liga pública $codigo',
+        creador: uid,
+        miembros: {uid: nombreLibre(miNombre, const [])},
+        inicio: inicio,
+        semilla: semilla,
+        cierres: {for (final e in cierres.entries) e.key: _alSegundo(e.value)},
+        publica: true,
+      );
+      final r = await _pedir('POST', 'ligas', q: {'documentId': codigo}, cuerpo: {'fields': ligaAFirestore(liga)});
+      if (r.statusCode == 200) return liga;
+      if (r.statusCode != 409) throw ErrorServidor('No se pudo crear la liga pública (${r.statusCode}): ${_mensaje(r)}');
+    }
+    throw ErrorServidor('No se pudo crear la liga pública: inténtalo otra vez');
+  }
+
+  @override
+  Future<void> subirFoto(LigaOnline liga, int jornada, Uint8List imagen) async {
+    final uid = await entrar();
+    for (var n = 1; n <= SemanaFotos.maxPorPersona; n++) {
+      // Con "commit" la fecha la pone el servidor (así nadie la puede falsear).
+      final r = await _pedir('POST', ':commit', cuerpo: {
+        'writes': [
+          {
+            'update': {
+              'name': 'projects/$projectId/databases/(default)/documents/ligas/${liga.codigo}/fotos/j${jornada}_${uid}_$n',
+              'fields': camposFirestore({'uid': uid, 'jornada': jornada, 'imagen': imagen}),
+            },
+            'currentDocument': {'exists': false},
+            'updateTransforms': [
+              {'fieldPath': 'fecha', 'setToServerValue': 'REQUEST_TIME'},
+            ],
+          },
+        ],
+      });
+      if (r.statusCode == 200) return;
+      final m = _mensaje(r);
+      if (r.statusCode == 409 || m.contains('ALREADY_EXISTS') || m.contains('already exists')) continue;
+      if (r.statusCode == 403) throw ErrorServidor('Ya no se pueden subir fotos a esta semana');
+      throw ErrorServidor('No se pudo subir la foto (${r.statusCode}): $m');
+    }
+    throw ErrorServidor('Ya has subido ${SemanaFotos.maxPorPersona} fotos esta semana: borra una para subir otra');
+  }
+
+  @override
+  Future<void> borrarFoto(String codigo, String fotoId) async {
+    final r = await _pedir('DELETE', 'ligas/$codigo/fotos/$fotoId');
+    if (r.statusCode != 200) throw ErrorServidor('No se pudo borrar la foto (${r.statusCode}): ${_mensaje(r)}');
+  }
+
+  @override
+  Future<SemanaFotos> leerSemana(String codigo, int jornada) async {
+    final fotos = await _consulta('ligas/$codigo', 'fotos', {'jornada': jornada});
+    final votos = await _consulta('ligas/$codigo', 'votos', {'jornada': jornada});
+    final denuncias = await _consulta('ligas/$codigo', 'denuncias', {'jornada': jornada});
+    final porFoto = <String, Set<String>>{};
+    for (final (_, d) in denuncias) {
+      (porFoto[d['foto'] as String] ??= {}).add(d['uid'] as String);
+    }
+    return SemanaFotos(
+      jornada: jornada,
+      fotos: [for (final (id, c) in fotos) fotoDeCampos(id, c)],
+      votos: {for (final (_, v) in votos) v['uid'] as String: v['foto'] as String},
+      denuncias: porFoto,
+    );
+  }
+
+  @override
+  Future<void> votar(LigaOnline liga, int jornada, String fotoId) async {
+    final uid = await entrar();
+    final r = await _pedir('PATCH', 'ligas/${liga.codigo}/votos/j${jornada}_$uid', cuerpo: {
+      'fields': camposFirestore({'uid': uid, 'jornada': jornada, 'foto': fotoId}),
+    });
+    if (r.statusCode == 403) throw ErrorServidor('No puedes votar esa foto (o la votación ya ha terminado)');
+    if (r.statusCode != 200) throw ErrorServidor('No se pudo votar (${r.statusCode}): ${_mensaje(r)}');
+  }
+
+  @override
+  Future<void> denunciar(LigaOnline liga, int jornada, String fotoId) async {
+    final uid = await entrar();
+    final r = await _pedir('PATCH', 'ligas/${liga.codigo}/denuncias/${fotoId}_$uid', cuerpo: {
+      'fields': camposFirestore({'uid': uid, 'jornada': jornada, 'foto': fotoId}),
+    });
+    if (r.statusCode != 200) throw ErrorServidor('No se pudo denunciar la foto (${r.statusCode}): ${_mensaje(r)}');
   }
 
   String _mensaje(http.Response r) {
@@ -374,7 +629,7 @@ class FirebaseRest implements ServidorLiga {
 
   Future<http.Response> _pedir(String metodo, String ruta, {Map<String, dynamic>? cuerpo, Map<String, dynamic>? q}) async {
     await entrar();
-    var uri = Uri.parse('$_base/$ruta');
+    var uri = Uri.parse(ruta.startsWith(':') || ruta.isEmpty ? '$_base$ruta' : '$_base/$ruta');
     if (q != null) uri = uri.replace(queryParameters: q);
     final req = http.Request(metodo, uri)
       ..headers['Authorization'] = 'Bearer $_token'
@@ -415,6 +670,7 @@ class FirebaseRest implements ServidorLiga {
     if (liga == null) throw ErrorServidor('No existe ninguna liga con el código ${codigo.toUpperCase()}');
     if (liga.miembros.containsKey(uid)) return liga;
     if (liga.empezada) throw ErrorServidor('Esa liga ya ha empezado: no se puede entrar');
+    if (liga.publica && !liga.abiertaEn(DateTime.now())) throw ErrorServidor('Esa liga pública ya está llena o ha empezado');
     final nombre = nombreLibre(miNombre, liga.miembros.values);
     final r = await _pedir('PATCH', 'ligas/${liga.codigo}',
         q: {'updateMask.fieldPaths': 'miembros.`$uid`', 'currentDocument.exists': 'true'},
@@ -482,7 +738,10 @@ class ServidorMemoria implements ServidorLiga {
   /// Otro usuario que comparte los mismos datos (como otro móvil).
   ServidorMemoria otro(String uid) => ServidorMemoria(uid, ligas: ligas, alineaciones: alineaciones, ahora: ahora)
     ..cuentas = cuentas
-    ..ligaDeUsuario = ligaDeUsuario;
+    ..ligasDeUsuario = ligasDeUsuario
+    ..fotos = fotos
+    ..votos = votos
+    ..denuncias = denuncias;
 
   String uid;
   final Map<String, LigaOnline> ligas;
@@ -492,7 +751,10 @@ class ServidorMemoria implements ServidorLiga {
 
   /// Cuentas de todos los "móviles" que comparten estos datos: correo → (contraseña, uid).
   Map<String, (String, String)> cuentas = {};
-  Map<String, String?> ligaDeUsuario = {};
+  Map<String, List<String>> ligasDeUsuario = {};
+  Map<String, Map<String, FotoLiga>> fotos = {}; // liga -> id -> foto
+  Map<String, Map<String, (String, int, String)>> votos = {}; // liga -> id -> (uid, jornada, foto)
+  Map<String, Map<String, (String, int, String)>> denuncias = {};
 
   @override
   String? correo;
@@ -525,10 +787,95 @@ class ServidorMemoria implements ServidorLiga {
   Future<void> cerrarSesion() async => correo = null;
 
   @override
-  Future<String?> leerMiLiga() async => ligaDeUsuario[uid];
+  Future<List<String>> leerMisLigas() async => [...?ligasDeUsuario[uid]];
 
   @override
-  Future<void> guardarMiLiga(String? codigo) async => ligaDeUsuario[uid] = codigo;
+  Future<void> guardarMisLigas(List<String> codigos) async => ligasDeUsuario[uid] = [...codigos];
+
+  @override
+  Future<LigaOnline> unirseAPublica(String miNombre,
+      {required int inicio, required int semilla, required Map<int, DateTime> cierres}) async {
+    final candidatas = ligas.values.where((l) => l.publica && l.inicio == inicio).toList();
+    final mia = candidatas.where((l) => l.miembros.containsKey(uid)).firstOrNull;
+    if (mia != null) return mia;
+    final abiertas = candidatas.where((l) => l.abiertaEn(_ahora)).toList()
+      ..sort((a, b) => b.miembros.length.compareTo(a.miembros.length));
+    if (abiertas.isNotEmpty) return unirse(abiertas.first.codigo, miNombre);
+    final l = LigaOnline(
+        codigo: codigoAleatorio(),
+        nombre: 'Liga pública',
+        creador: uid,
+        miembros: {uid: miNombre},
+        inicio: inicio,
+        semilla: semilla,
+        cierres: cierres,
+        publica: true);
+    return ligas[l.codigo] = l;
+  }
+
+  void _miembro(String codigo) {
+    if (!(ligas[codigo]?.miembros.containsKey(uid) ?? false)) throw ErrorServidor('No estás en esta liga');
+  }
+
+  void _abierta(LigaOnline l, int jornada) {
+    final fin = ligas[l.codigo]!.finSemana(jornada);
+    if (fin == null || !_ahora.isBefore(fin)) throw ErrorServidor('La votación de esta semana ya ha terminado');
+  }
+
+  @override
+  Future<void> subirFoto(LigaOnline liga, int jornada, Uint8List imagen) async {
+    _miembro(liga.codigo);
+    _abierta(liga, jornada);
+    final mias = fotos[liga.codigo] ??= {};
+    for (var n = 1; n <= SemanaFotos.maxPorPersona; n++) {
+      final id = 'j${jornada}_${uid}_$n';
+      if (mias.containsKey(id)) continue;
+      mias[id] = FotoLiga(id: id, uid: uid, jornada: jornada, imagen: imagen, fecha: _ahora);
+      return;
+    }
+    throw ErrorServidor('Ya has subido ${SemanaFotos.maxPorPersona} fotos esta semana: borra una para subir otra');
+  }
+
+  @override
+  Future<void> borrarFoto(String codigo, String fotoId) async {
+    if (fotos[codigo]?[fotoId]?.uid != uid) throw ErrorServidor('Solo puedes borrar tus fotos');
+    fotos[codigo]!.remove(fotoId);
+  }
+
+  @override
+  Future<SemanaFotos> leerSemana(String codigo, int jornada) async {
+    _miembro(codigo);
+    final porFoto = <String, Set<String>>{};
+    for (final d in (denuncias[codigo] ?? const {}).values) {
+      if (d.$2 == jornada) (porFoto[d.$3] ??= {}).add(d.$1);
+    }
+    return SemanaFotos(
+      jornada: jornada,
+      fotos: [for (final f in (fotos[codigo] ?? const {}).values) if (f.jornada == jornada) f],
+      votos: {
+        for (final v in (votos[codigo] ?? const {}).values)
+          if (v.$2 == jornada) v.$1: v.$3,
+      },
+      denuncias: porFoto,
+    );
+  }
+
+  @override
+  Future<void> votar(LigaOnline liga, int jornada, String fotoId) async {
+    _miembro(liga.codigo);
+    _abierta(liga, jornada);
+    final f = fotos[liga.codigo]?[fotoId];
+    if (f == null || f.jornada != jornada || f.uid == uid) {
+      throw ErrorServidor('No puedes votar esa foto (o la votación ya ha terminado)');
+    }
+    (votos[liga.codigo] ??= {})['j${jornada}_$uid'] = (uid, jornada, fotoId);
+  }
+
+  @override
+  Future<void> denunciar(LigaOnline liga, int jornada, String fotoId) async {
+    _miembro(liga.codigo);
+    (denuncias[liga.codigo] ??= {})['${fotoId}_$uid'] = (uid, jornada, fotoId);
+  }
 
   @override
   Future<LigaOnline> crearLiga({required String nombreLiga, required String miNombre}) async {
@@ -545,18 +892,23 @@ class ServidorMemoria implements ServidorLiga {
     if (l == null) throw ErrorServidor('No existe ninguna liga con el código $codigo');
     if (l.miembros.containsKey(uid)) return l;
     if (l.empezada) throw ErrorServidor('Esa liga ya ha empezado: no se puede entrar');
+    if (l.publica && !l.abiertaEn(_ahora)) throw ErrorServidor('Esa liga pública ya está llena o ha empezado');
     return ligas[l.codigo] = LigaOnline(
         codigo: l.codigo,
         nombre: l.nombre,
         creador: l.creador,
-        miembros: {...l.miembros, uid: nombreLibre(miNombre, l.miembros.values)});
+        miembros: {...l.miembros, uid: nombreLibre(miNombre, l.miembros.values)},
+        inicio: l.inicio,
+        semilla: l.semilla,
+        cierres: l.cierres,
+        publica: l.publica);
   }
 
   @override
   Future<LigaOnline> empezarLiga(String codigo,
       {required int inicio, required int semilla, required Map<int, DateTime> cierres}) async {
     final l = ligas[codigo]!;
-    if (l.creador != uid) throw ErrorServidor('Solo quien creó la liga puede empezarla');
+    if (l.creador != uid || l.publica) throw ErrorServidor('Solo quien creó la liga puede empezarla');
     return ligas[codigo] = LigaOnline(
         codigo: codigo,
         nombre: l.nombre,

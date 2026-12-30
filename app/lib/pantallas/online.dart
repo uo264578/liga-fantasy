@@ -1,16 +1,18 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:motor/motor.dart';
 
+import '../estado/mis_ligas.dart';
 import '../estado/partida.dart';
 import '../main.dart';
 import 'comun.dart';
 import 'cuenta.dart';
 
-/// Crear una liga online o unirse a una con el código.
+/// Crear una liga con amigos o unirse a una con el código. Al terminar
+/// devuelve la liga (Navigator.pop).
 class PantallaOnline extends StatefulWidget {
-  const PantallaOnline(this.partida, {super.key, this.alTerminar});
-  final Partida partida;
-  final VoidCallback? alTerminar;
+  const PantallaOnline(this.misLigas, {super.key});
+  final MisLigas misLigas;
 
   @override
   State<PantallaOnline> createState() => _PantallaOnlineState();
@@ -30,15 +32,15 @@ class _PantallaOnlineState extends State<PantallaOnline> {
     super.dispose();
   }
 
-  Future<void> _hacer(Future<void> Function() f) async {
+  Future<void> _hacer(Future<Partida> Function() f) async {
     if (nombre.text.trim().isEmpty) {
       setState(() => error = 'Escribe tu nombre');
       return;
     }
     setState(() => error = null);
     try {
-      await f();
-      widget.alTerminar?.call();
+      final p = await f();
+      if (mounted) Navigator.of(context).pop(p);
     } catch (e) {
       if (mounted) setState(() => error = '$e');
     }
@@ -46,13 +48,13 @@ class _PantallaOnlineState extends State<PantallaOnline> {
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.partida;
+    final p = widget.misLigas;
     return Scaffold(
-      appBar: AppBar(title: const Text('Liga online')),
+      appBar: AppBar(title: const Text('Liga con amigos')),
       body: ListenableBuilder(
         listenable: p,
         builder: (context, _) {
-          final ocupado = p.sincronizando;
+          final ocupado = p.ocupado;
           if (p.servidor == null) {
             return const Padding(
               padding: EdgeInsets.all(20),
@@ -66,10 +68,7 @@ class _PantallaOnlineState extends State<PantallaOnline> {
                 'de los partidos reales de LaLiga.',
                 style: TextStyle(color: Colors.white70)),
             const SizedBox(height: 16),
-            // Al entrar con una cuenta que ya tenía liga, se abre esa liga.
-            CajaCuenta(p, alEntrar: () {
-              if (p.esOnline) widget.alTerminar?.call();
-            }),
+            CajaCuenta(p),
             if (p.conCuenta) ...[
             const SizedBox(height: 16),
             TextField(
@@ -94,7 +93,7 @@ class _PantallaOnlineState extends State<PantallaOnline> {
               FilledButton(
                 onPressed: ocupado
                     ? null
-                    : () => _hacer(() => p.crearLigaOnline(nombreLiga: liga.text, miNombre: nombre.text)),
+                    : () => _hacer(() => p.crearAmigos(nombreLiga: liga.text, miNombre: nombre.text)),
                 child: const Text('Crear liga'),
               ),
               const Text('Te dará un código para pasárselo a tus amigos.',
@@ -108,7 +107,7 @@ class _PantallaOnlineState extends State<PantallaOnline> {
                 decoration: const InputDecoration(labelText: 'Código de la liga', border: OutlineInputBorder()),
               ),
               FilledButton(
-                onPressed: ocupado ? null : () => _hacer(() => p.unirseOnline(codigo.text, nombre.text)),
+                onPressed: ocupado ? null : () => _hacer(() => p.unirseAmigos(codigo.text, nombre.text)),
                 child: const Text('Unirme'),
               ),
             ]),
@@ -143,10 +142,92 @@ class _Caja extends StatelessWidget {
       );
 }
 
+/// Buscar una liga pública (hasta 20) que empiece en la próxima jornada.
+class PantallaPublica extends StatefulWidget {
+  const PantallaPublica(this.misLigas, {super.key});
+  final MisLigas misLigas;
+
+  @override
+  State<PantallaPublica> createState() => _PantallaPublicaState();
+}
+
+class _PantallaPublicaState extends State<PantallaPublica> {
+  final nombre = TextEditingController();
+  String? error;
+
+  @override
+  void dispose() {
+    nombre.dispose();
+    super.dispose();
+  }
+
+  Future<void> _buscar() async {
+    if (nombre.text.trim().isEmpty) {
+      setState(() => error = 'Escribe tu nombre');
+      return;
+    }
+    setState(() => error = null);
+    try {
+      final p = await widget.misLigas.unirsePublica(nombre.text);
+      if (mounted) Navigator.of(context).pop(p);
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = widget.misLigas;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Liga pública')),
+      body: ListenableBuilder(
+        listenable: m,
+        builder: (context, _) => ListView(padding: const EdgeInsets.all(20), children: [
+          Text(
+              'Juega contra gente que no conoces. Te metemos en una liga de hasta '
+              '${LigaOnline.maxPublica} que empieza en la próxima jornada de LaLiga. Hasta que empieza puede '
+              'entrar más gente, así que tu rival se sabrá cuando empiece la jornada.',
+              style: TextStyle(color: Colors.white70)),
+          const SizedBox(height: 16),
+          if (m.servidor == null)
+            const Text('Esta versión de la app no tiene configurado el servidor.')
+          else ...[
+            CajaCuenta(m),
+            if (m.conCuenta) ...[
+              const SizedBox(height: 16),
+              TextField(
+                controller: nombre,
+                maxLength: 16,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                    labelText: 'Tu nombre en la liga', border: OutlineInputBorder(),
+                    helperText: 'Lo verán los demás: no pongas tu nombre completo.'),
+              ),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(error!, style: const TextStyle(color: colorRojo)),
+                ),
+              if (m.ocupado) const LinearProgressIndicator(),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: m.ocupado ? null : _buscar,
+                icon: const Icon(Icons.search),
+                label: const Text('Buscar liga'),
+              ),
+            ],
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
 /// Esperando a que se apunten todos y a que quien creó la liga la empiece.
 class SalaEspera extends StatelessWidget {
-  const SalaEspera(this.partida, {super.key});
+  const SalaEspera(this.partida, {super.key, this.alSalir});
   final Partida partida;
+  final VoidCallback? alSalir;
 
   @override
   Widget build(BuildContext context) {
@@ -233,10 +314,8 @@ class SalaEspera extends StatelessWidget {
               label: const Text('Actualizar'),
             ),
             const SizedBox(height: 24),
-            CajaCuenta(p),
-            const SizedBox(height: 8),
             TextButton(
-              onPressed: () => _salir(context),
+              onPressed: alSalir,
               child: const Text('Salir de esta liga', style: TextStyle(color: Colors.white54)),
             ),
           ]),
@@ -246,25 +325,4 @@ class SalaEspera extends StatelessWidget {
   }
 
   static DateTime _inicio(Partida p, int j) => p.cierreDeJornada(j);
-
-  void _salir(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('¿Salir de esta liga?'),
-        content: const Text('Dejarás de verla en este móvil. Con el código puedes volver a entrar mientras '
-            'no haya empezado.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(context);
-              partida.salirDeLaLiga();
-            },
-            child: const Text('Salir'),
-          ),
-        ],
-      ),
-    );
-  }
 }

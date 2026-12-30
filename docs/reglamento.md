@@ -148,12 +148,33 @@ Cada futbolista se muestra como una carta (ejemplo en `docs/carta/`):
 - Si completas **todos los equipos**: **+30 M** más.
 - Así compensa ir variando de jugadores en vez de poner siempre los mismos.
 
-## 8. Liga online
+## 8. Modos y ligas online
 
-- Se crea una liga y los amigos se unen con su código de 6 letras. Al empezarla
-  ya no entra nadie más y empieza en la próxima jornada real.
-- Nadie puede ver el 11 de los demás hasta que empieza la jornada.
-- Más detalles y cómo configurarla: [online.md](online.md).
+Se pueden jugar varias ligas a la vez (cada una con su presupuesto, álbum y 11).
+
+- **Liga con amigos:** se crea una liga y los amigos se unen con su código de 6
+  letras. Al empezarla ya no entra nadie más y empieza en la próxima jornada real.
+- **Liga pública:** contra desconocidos, como mucho **20 equipos**. Te mete en
+  una liga que empieza en la próxima jornada real (la más llena que tenga
+  sitio, o una nueva). Se puede entrar hasta que empieza esa jornada, así que el
+  rival de la primera jornada no es fijo hasta entonces. Si sois impares, cada
+  jornada descansa uno.
+- **Contra la máquina:** tú contra 9 rivales que eligen su 11 al azar, en directo.
+- **Modo prueba** (temporal): desde la jornada 1 con los partidos ya jugados.
+- En las ligas online nadie puede ver el 11 de los demás hasta que empieza la jornada.
+- El cierre de una jornada es su primer partido, sin contar los adelantados
+  semanas antes (por ejemplo por la Supercopa); esos cuentan igual.
+- Más detalles y cómo configurarlas: [online.md](online.md).
+
+### Foto de la semana
+
+- En las ligas online cada uno sube hasta **2 fotos o memes** por jornada y vota
+  su favorita de los demás (un voto, que se puede cambiar).
+- Se vota hasta que empieza la siguiente jornada. La más votada (con al menos un
+  voto) sale en el inicio y arriba de la pestaña Jornada la semana siguiente.
+  Empate: gana la que se subió antes.
+- Denunciar una foto la oculta para ti; con la mitad de la liga denunciándola
+  (como mucho 3 denuncias) se oculta para todos.
 
 ## 9. Pendiente de decidir
 

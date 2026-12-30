@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:motor/motor.dart';
@@ -9,6 +10,19 @@ import '../datos/jugadores.dart';
 import '../datos/laliga.dart';
 import 'bots.dart';
 
+/// Los modos de juego.
+enum ModoLiga {
+  amigos('Liga con amigos', 'Crea una liga o únete a la de un amigo con su código.'),
+  publica('Liga pública', 'Juega contra gente que no conoces, en ligas de hasta 20.'),
+  maquina('Contra la máquina', 'Tú contra 9 rivales de la máquina, en directo.'),
+  prueba('Modo prueba', 'Desde la jornada 1, con los partidos ya jugados (temporal, para probar).');
+
+  const ModoLiga(this.titulo, this.descripcion);
+  final String titulo;
+  final String descripcion;
+  bool get online => this == amigos || this == publica;
+}
+
 /// Estado de la liga. Puede ser contra amigos de prueba (bots, todo en el
 /// móvil) o una liga online con amigos de verdad ([online]). Los puntos
 /// salen siempre de los partidos reales de LaLiga, que cada móvil calcula
@@ -16,7 +30,11 @@ import 'bots.dart';
 class Partida extends ChangeNotifier {
   static const tu = 'Tú';
   static const amigosDePrueba = [tu, 'Jose', 'Ana', 'Luis', 'Marta', 'Sara', 'Dani', 'Lucía', 'Iker', 'Nora'];
-  static const _clave = 'liga_real_v1';
+  /// Clave de la primera versión (una sola liga por móvil).
+  static const claveAntigua = 'liga_real_v1';
+
+  /// Dónde se guarda esta liga en el móvil (cada liga tiene la suya).
+  final String clave;
   static const config = ConfigLiga();
   static const reglasAlbum = ReglasAlbum();
   static const reglas = ReglasPuntuacion();
@@ -88,9 +106,18 @@ class Partida extends ChangeNotifier {
   /// La hora (se puede cambiar en las pruebas).
   DateTime Function() reloj = DateTime.now;
 
-  Partida({this.servidor}) {
+  Partida({this.servidor, this.clave = claveAntigua}) {
     _ajustarHuecos();
   }
+
+  bool get esPublica => online?.publica ?? false;
+
+  /// Cómo se juega esta liga.
+  ModoLiga get modo => esOnline
+      ? (esPublica ? ModoLiga.publica : ModoLiga.amigos)
+      : (directo ? ModoLiga.maquina : ModoLiga.prueba);
+
+  String get nombre => online?.nombre ?? modo.titulo;
 
   // ---- Jornadas -------------------------------------------------------------
 
@@ -102,10 +129,25 @@ class Partida extends ChangeNotifier {
   /// Jornada de LaLiga que se está jugando ahora mismo en la vida real.
   int get jornadaRealEnCurso => datosLiga.jornadaEnCurso;
 
-  Calendario get calendario => Calendario(participantes, semilla);
-  JornadaFantasy get jornadaActual => calendario.jornada(jornada);
-  Emparejamiento get miEnfrentamiento => jornadaActual.emparejamientos.firstWhere((e) => e.incluye(yo));
-  String get rival => miEnfrentamiento.rivalDe(yo)!;
+  /// null si todavía no hay al menos 2 (liga pública recién creada).
+  Calendario? get calendario => participantes.length < 2 ? null : Calendario(participantes, semilla);
+  JornadaFantasy? get jornadaActual => calendario?.jornada(jornada);
+
+  /// null si descansas esta jornada (número impar) o aún no hay rivales.
+  Emparejamiento? get miEnfrentamiento => jornadaActual?.emparejamientos.where((e) => e.incluye(yo)).firstOrNull;
+  String? get rival => miEnfrentamiento?.rivalDe(yo);
+
+  /// En una liga pública, hasta que empieza su primera jornada puede entrar
+  /// más gente y los rivales pueden cambiar.
+  bool get rivalProvisional => esPublica && !cerrada && (online!.abiertaEn(reloj()));
+
+  /// Texto del rival para las cabeceras.
+  String get textoRival {
+    if (participantes.length < 2) return 'Esperando rivales';
+    final r = rival;
+    if (r == null) return 'Descansas';
+    return rivalProvisional ? 'vs $r (?)' : 'vs $r';
+  }
 
   bool get cerrada => cerradas.containsKey(jornada);
 
@@ -122,7 +164,15 @@ class Partida extends ChangeNotifier {
   final Map<int, PuntosJornada> _puntos = {};
   List<FilaClasificacion>? _tabla;
 
-  Object? _claveTemporada;
+  /// La liga que se está viendo: los puntos de temporada de las cartas
+  /// (globales) son los suyos.
+  static Partida? activa;
+  static Object? _claveTemporada;
+
+  void activar() {
+    activa = this;
+    _actualizarPuntosTemporada();
+  }
 
   @override
   void notifyListeners() {
@@ -135,10 +185,11 @@ class Partida extends ChangeNotifier {
   /// Los puntos de temporada de las cartas cuentan solo hasta la jornada que
   /// estamos jugando (en la repetición no se ve el futuro).
   void _actualizarPuntosTemporada() {
+    if (activa != null && !identical(activa, this)) return;
     final antesDe = (!empezada || finTemporada) ? null : datosLiga.inicioJornada(jornadaLaLiga);
-    final clave = (datosLiga, antesDe);
-    if (clave == _claveTemporada) return;
-    _claveTemporada = clave;
+    final k = (datosLiga, antesDe);
+    if (k == _claveTemporada) return;
+    _claveTemporada = k;
     puntosTemporada = datosLiga.puntosTemporada(antesDe: antesDe, reglas: reglas);
   }
 
@@ -161,21 +212,7 @@ class Partida extends ChangeNotifier {
 
   /// Hay algún partido de LaLiga en juego o a punto de empezar: conviene
   /// actualizar a menudo.
-  bool get hayPartidosAhora {
-    final ahora = reloj();
-    for (final j in datosLiga.jornadas) {
-      for (final p in j) {
-        if (p.estado == EstadoPartidoReal.enJuego) return true;
-        if (p.estado == EstadoPartidoReal.porJugar &&
-            !datosLiga.estadisticas.containsKey(p.id) &&
-            p.fecha.isBefore(ahora.add(const Duration(minutes: 5))) &&
-            p.fecha.isAfter(ahora.subtract(const Duration(hours: 3)))) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
+  bool get hayPartidosAhora => hayPartidosEn(reloj());
 
   /// Jornadas ya empezadas, de la más reciente a la más antigua.
   List<int> get jornadasJugadas => cerradas.keys.toList()..sort((a, b) => b.compareTo(a));
@@ -199,7 +236,8 @@ class Partida extends ChangeNotifier {
     final puntos = puntosDe(j);
     final alineaciones = {for (final e in lineas.entries) e.key: _ids(e.value)};
     return [
-      for (final e in calendario.jornada(j).emparejamientos) resolverEnfrentamiento(e, alineaciones, puntos),
+      for (final e in calendario?.jornada(j).emparejamientos ?? const <Emparejamiento>[])
+        resolverEnfrentamiento(e, alineaciones, puntos),
     ];
   }
 
@@ -327,50 +365,43 @@ class Partida extends ChangeNotifier {
       _conServidor((s) async {
         final uid = await s.entrar();
         _entrarEnLiga(await s.crearLiga(nombreLiga: nombreLiga, miNombre: miNombre), uid);
-        await s.guardarMiLiga(online!.codigo);
       });
 
   Future<void> unirseOnline(String codigo, String miNombre) => _conServidor((s) async {
         final uid = await s.entrar();
         _entrarEnLiga(await s.unirse(codigo.trim().toUpperCase(), miNombre), uid);
-        await s.guardarMiLiga(online!.codigo);
         await _sincronizar(s);
       });
 
-  // ---- Cuenta -------------------------------------------------------------------
-
-  /// El correo con el que has entrado (null si no tienes cuenta en este móvil).
-  String? get correo => servidor?.correo;
-  bool get conCuenta => correo != null;
-
-  /// Crea tu cuenta. Si ya estabas en una liga en este móvil, sigues en ella.
-  Future<void> registrarse(String correo, String contrasena) => _conServidor((s) async {
-        final uid = await s.registrarse(correo, contrasena);
-        if (esOnline && miUid == uid) await s.guardarMiLiga(online!.codigo);
-        _cambio();
+  /// Entra en una liga pública con sitio que empiece en la próxima jornada
+  /// (o crea una). Hasta 20; los rivales se sortean cuando empieza.
+  Future<void> unirseAPublicaOnline(String miNombre) => _conServidor((s) async {
+        final uid = await s.entrar();
+        final desde = proximaJornadaReal;
+        if (desde > jornadasLaLiga) throw ErrorServidor('La temporada ya ha terminado');
+        _entrarEnLiga(
+            await s.unirseAPublica(miNombre,
+                inicio: desde,
+                semilla: Random().nextInt(1 << 30),
+                cierres: {for (var j = desde; j <= jornadasLaLiga; j++) j: datosLiga.inicioJornada(j)}),
+            uid);
+        await _sincronizar(s);
       });
 
-  /// Entra con tu cuenta y, si estabas en una liga, la recupera con todo lo
-  /// jugado (por ejemplo, en un móvil nuevo).
-  Future<void> iniciarSesion(String correo, String contrasena) => _conServidor((s) async {
-        final uid = await s.iniciarSesion(correo, contrasena);
-        if (esOnline && miUid != uid) _dejarLiga();
-        final codigo = await s.leerMiLiga();
-        if (codigo != null && !esOnline) {
-          final l = await s.leerLiga(codigo);
-          if (l != null && l.miembros.containsKey(uid)) _entrarEnLiga(l, uid);
-        }
-        if (esOnline) await _sincronizar(s);
-        _cambio();
-      });
-
-  Future<void> recuperarContrasena(String correo) => _conServidor((s) => s.recuperarContrasena(correo));
-
-  /// Sale de la cuenta en este móvil (y deja de ver su liga aquí).
-  Future<void> cerrarSesion() async {
-    await servidor?.cerrarSesion();
-    if (esOnline) _dejarLiga();
-    _cambio();
+  /// Vuelve a abrir en este móvil una liga online en la que ya estabas
+  /// (al entrar con tu cuenta). false si ya no estás en ella.
+  Future<bool> recuperarOnline(String codigo) async {
+    final s = servidor;
+    if (s == null) return false;
+    final ok = await _conServidor((s) async {
+      final uid = await s.entrar();
+      final l = await s.leerLiga(codigo);
+      if (l == null || !l.miembros.containsKey(uid)) return false;
+      _entrarEnLiga(l, uid);
+      await _sincronizar(s);
+      return true;
+    });
+    return ok ?? false;
   }
 
   /// Cuándo empieza la jornada [j] de LaLiga (primer partido).
@@ -404,7 +435,7 @@ class Partida extends ChangeNotifier {
     final l = await s.leerLiga(online!.codigo);
     if (l == null) throw ErrorServidor('La liga ya no existe en el servidor');
     online = l;
-    if (!l.empezada) {
+    if (!l.jugando) {
       _cambio();
       return;
     }
@@ -505,6 +536,71 @@ class Partida extends ChangeNotifier {
     empezada = false;
     _reiniciar(1, Random().nextInt(1 << 30), false);
   }
+
+  // ---- Foto de la semana -----------------------------------------------------
+
+  /// Fotos de la semana en curso y de la anterior (para la ganadora).
+  SemanaFotos? semanaFotos;
+  SemanaFotos? semanaAnterior;
+  bool cargandoFotos = false;
+
+  /// Semana (jornada de LaLiga) de las fotos que se suben y votan ahora.
+  int get semanaActual => online?.semanaEn(reloj()) ?? jornadaLaLiga;
+
+  /// Hasta cuándo se puede subir y votar en la semana actual.
+  DateTime? get finVotacion => online?.finSemana(semanaActual);
+
+  int get _miembros => online?.miembros.length ?? 0;
+
+  /// La foto ganadora de la semana pasada (null si no hubo o nadie votó).
+  FotoLiga? get fotoDeLaSemana => semanaAnterior?.ganadora(_miembros);
+
+  /// Fotos de esta semana que se ven: sin las ocultas por denuncias ni las
+  /// que has denunciado tú.
+  List<FotoLiga> get fotosVisibles => [
+        for (final f in semanaFotos?.visibles(_miembros) ?? const <FotoLiga>[])
+          if (!(semanaFotos!.denuncias[f.id]?.contains(miUid) ?? false)) f,
+      ];
+
+  int get misFotos => semanaFotos?.fotos.where((f) => f.uid == miUid).length ?? 0;
+  String? get miVoto => semanaFotos?.votos[miUid];
+
+  /// Quién subió una foto (nombre en la liga).
+  String autorDe(FotoLiga f) => online?.miembros[f.uid] ?? '?';
+
+  Future<void> cargarFotos() async {
+    final s = servidor, l = online;
+    if (s == null || l == null || !l.jugando || cargandoFotos) return;
+    cargandoFotos = true;
+    notifyListeners();
+    try {
+      final actual = semanaActual;
+      semanaFotos = await s.leerSemana(l.codigo, actual);
+      if (actual > l.inicio && semanaAnterior?.jornada != actual - 1) {
+        semanaAnterior = await s.leerSemana(l.codigo, actual - 1);
+      } else if (actual <= l.inicio) {
+        semanaAnterior = null;
+      }
+      errorServidor = null;
+    } catch (e) {
+      errorServidor = '$e';
+    } finally {
+      cargandoFotos = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _conFotos(Future<void> Function(ServidorLiga s, LigaOnline l) f) async {
+    final s = servidor, l = online;
+    if (s == null || l == null) return;
+    await f(s, l);
+    await cargarFotos();
+  }
+
+  Future<void> subirFoto(Uint8List imagen) => _conFotos((s, l) => s.subirFoto(l, semanaActual, imagen));
+  Future<void> votarFoto(String id) => _conFotos((s, l) => s.votar(l, semanaActual, id));
+  Future<void> denunciarFoto(String id) => _conFotos((s, l) => s.denunciar(l, semanaActual, id));
+  Future<void> borrarFoto(String id) => _conFotos((s, l) => s.borrarFoto(l.codigo, id));
 
   // ---- Alineación -------------------------------------------------------------
 
@@ -640,7 +736,7 @@ class Partida extends ChangeNotifier {
   Future<void> cargar() async {
     try {
       _prefs = await SharedPreferences.getInstance();
-      final texto = _prefs!.getString(_clave);
+      final texto = _prefs!.getString(clave);
       if (texto == null) return;
       final m = jsonDecode(texto) as Map<String, dynamic>;
       if (m['temporada'] != datosLiga.temporada) return; // temporada nueva: liga nueva
@@ -684,9 +780,18 @@ class Partida extends ChangeNotifier {
     }
   }
 
+  /// Dónde guardar (para una liga nueva que no se ha cargado).
+  void usarPreferencias(SharedPreferences? p) => _prefs ??= p;
+
+  /// Borra esta liga del móvil.
+  Future<void> borrarDelMovil() async {
+    _prefs ??= await SharedPreferences.getInstance();
+    await _prefs!.remove(clave);
+  }
+
   void _guardar() {
     _prefs?.setString(
-      _clave,
+      clave,
       jsonEncode({
         'temporada': datosLiga.temporada,
         'empezada': empezada,

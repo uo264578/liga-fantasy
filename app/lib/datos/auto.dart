@@ -2,16 +2,16 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../estado/partida.dart';
+import '../estado/mis_ligas.dart';
 import 'laliga.dart';
 
 /// Actualiza los datos de LaLiga solo mientras la app está abierta:
 /// cada 2 minutos si hay partidos jugándose y cada hora si no. También al
 /// abrir la app o volver a ella.
 class ActualizadorAuto with WidgetsBindingObserver {
-  ActualizadorAuto(this.partida, {this.actualizar = actualizarDatosLiga});
+  ActualizadorAuto(this.ligas, {this.actualizar = actualizarDatosLiga});
 
-  final Partida partida;
+  final MisLigas ligas;
   final Future<void> Function({void Function(String)? progreso, bool ligero}) actualizar;
 
   static const conPartidos = Duration(minutes: 2);
@@ -45,23 +45,23 @@ class ActualizadorAuto with WidgetsBindingObserver {
   /// Actualiza si toca.
   Future<void> comprobar({bool alVolver = false}) async {
     if (_ocupado) return;
-    final ahora = partida.reloj();
+    final ahora = ligas.reloj();
     final ultimo = _ultimo ?? datosLiga.generado;
-    final cada = partida.hayPartidosAhora ? conPartidos : sinPartidos;
+    final cada = hayPartidosEn(ligas.reloj()) ? conPartidos : sinPartidos;
     final toca = ahora.difference(ultimo) >= cada || (alVolver && ahora.difference(ultimo).inMinutes >= 1);
     if (!toca) {
-      partida.comprobarCierreAutomatico();
+      ligas.comprobarCierres();
       return;
     }
     _ocupado = true;
     actualizando.value = true;
     try {
       await actualizar(ligero: true);
-      _ultimo = partida.reloj();
-      partida.datosActualizados();
+      _ultimo = ligas.reloj();
+      ligas.datosActualizados();
     } catch (e) {
       // Sin conexión: se reintenta en la siguiente vuelta.
-      _ultimo = partida.reloj().subtract(cada - const Duration(minutes: 1));
+      _ultimo = ligas.reloj().subtract(cada - const Duration(minutes: 1));
       debugPrint('Actualización automática fallida: $e');
     } finally {
       _ocupado = false;

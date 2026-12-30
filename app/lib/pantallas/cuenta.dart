@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../estado/partida.dart';
+import '../estado/mis_ligas.dart';
 import '../main.dart';
 
 /// Crear cuenta o entrar con correo y contraseña. Con la cuenta, si cambias
 /// de móvil o de navegador, recuperas tu liga.
 class CajaCuenta extends StatefulWidget {
-  const CajaCuenta(this.partida, {super.key, this.alEntrar});
-  final Partida partida;
+  const CajaCuenta(this.misLigas, {super.key, this.alEntrar});
+  final MisLigas misLigas;
   final VoidCallback? alEntrar;
 
   @override
@@ -46,7 +46,7 @@ class _CajaCuentaState extends State<CajaCuenta> {
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.partida;
+    final p = widget.misLigas;
     return ListenableBuilder(
       listenable: p,
       builder: (context, _) {
@@ -58,11 +58,11 @@ class _CajaCuentaState extends State<CajaCuenta> {
               const Icon(Icons.account_circle, color: colorOro),
               const SizedBox(width: 8),
               Expanded(child: Text(p.correo!, overflow: TextOverflow.ellipsis)),
-              TextButton(onPressed: p.sincronizando ? null : () => _cerrar(context), child: const Text('Cerrar sesión')),
+              TextButton(onPressed: p.ocupado ? null : () => _cerrar(context), child: const Text('Cerrar sesión')),
             ]),
           );
         }
-        final ocupado = p.sincronizando;
+        final ocupado = p.ocupado;
         return Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -77,8 +77,8 @@ class _CajaCuentaState extends State<CajaCuenta> {
             const SizedBox(height: 6),
             Text(
               tengoCuenta
-                  ? 'Entra con tu correo y recuperas tu liga, también desde otro móvil o navegador.'
-                  : 'Con tu correo y una contraseña. Así, si cambias de móvil o de navegador, recuperas tu liga.',
+                  ? 'Entra con tu correo y recuperas tus ligas, también desde otro móvil o navegador.'
+                  : 'Con tu correo y una contraseña. Hace falta para jugar online. Así, si cambias de móvil o de navegador, recuperas tus ligas.',
               style: const TextStyle(color: Colors.white70, fontSize: 13),
             ),
             const SizedBox(height: 12),
@@ -156,13 +156,13 @@ class _CajaCuentaState extends State<CajaCuenta> {
   }
 
   void _cerrar(BuildContext context) {
-    final p = widget.partida;
+    final p = widget.misLigas;
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('¿Cerrar sesión?'),
-        content: Text(p.esOnline
-            ? 'Dejarás de ver tu liga en este móvil. Vuelve a entrar con tu correo para recuperarla.'
+        content: Text(p.hayOnline
+            ? 'Dejarás de ver tus ligas online en este móvil. Vuelve a entrar con tu correo para recuperarlas.'
             : 'Puedes volver a entrar cuando quieras con tu correo.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
@@ -177,17 +177,4 @@ class _CajaCuentaState extends State<CajaCuenta> {
       ),
     );
   }
-}
-
-/// Pantalla solo con la cuenta (para quien ya está en una liga sin cuenta).
-class PantallaCuenta extends StatelessWidget {
-  const PantallaCuenta(this.partida, {super.key});
-  final Partida partida;
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Tu cuenta')),
-        body: ListView(padding: const EdgeInsets.all(20), children: [
-          CajaCuenta(partida, alEntrar: () => Navigator.of(context).maybePop()),
-        ]),
-      );
 }

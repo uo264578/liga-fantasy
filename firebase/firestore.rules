@@ -1,13 +1,13 @@
 rules_version = '2';
 
-// Reglas de la liga online. Se pegan en Firebase → Firestore → Reglas.
+// Reglas de la liga online. GitHub Actions las publica solas en Firebase.
 service cloud.firestore {
   match /databases/{database}/documents {
     function dentro() {
       return request.auth != null;
     }
 
-    // En qué liga estás, para recuperarla al entrar con tu cuenta en otro móvil.
+    // En qué ligas estás, para recuperarlas al entrar con tu cuenta en otro móvil.
     match /usuarios/{uid} {
       allow get, create, update: if dentro() && request.auth.uid == uid;
     }
@@ -16,25 +16,48 @@ service cloud.firestore {
       // Cualquiera que tenga el código puede ver la liga.
       allow get: if dentro();
 
+      // Las públicas se pueden buscar (para entrar en una que tenga sitio).
+      allow list: if dentro() && resource.data.publica == true;
+
       // Al crearla solo estás tú y está abierta.
       allow create: if dentro()
         && request.resource.data.creador == request.auth.uid
         && request.resource.data.estado == 'abierta'
-        && request.resource.data.miembros.keys().hasOnly([request.auth.uid]);
+        && request.resource.data.miembros.keys().hasOnly([request.auth.uid])
+        && (request.resource.data.get('publica', false) == false
+          || (request.resource.data.inicio is int
+            && string(request.resource.data.inicio) in request.resource.data.cierres));
 
       allow update: if dentro() && (
-        // Quien la creó puede empezarla (y cambiarla).
-        (resource.data.creador == request.auth.uid
+        // Quien creó una liga privada puede empezarla (y cambiarla).
+        (resource.data.get('publica', false) == false
+          && resource.data.creador == request.auth.uid
           && request.resource.data.creador == resource.data.creador)
         // Los demás solo pueden apuntarse a sí mismos mientras está abierta.
+        // En las públicas, hasta 20 y antes de que empiece su primera jornada.
         || (resource.data.estado == 'abierta'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['miembros'])
           && request.resource.data.miembros.diff(resource.data.miembros).affectedKeys().hasOnly([request.auth.uid])
-          && request.auth.uid in request.resource.data.miembros)
+          && request.auth.uid in request.resource.data.miembros
+          && (resource.data.get('publica', false) == false
+            || (request.resource.data.miembros.size() <= 20
+              && request.time < resource.data.cierres[string(resource.data.inicio)])))
       );
 
       function liga() {
         return get(/databases/$(database)/documents/ligas/$(codigo)).data;
+      }
+
+      function miembro() {
+        return dentro() && request.auth.uid in liga().miembros;
+      }
+
+      // Hasta cuándo se suben fotos y se vota en la semana de la jornada j:
+      // hasta que empieza la siguiente (la última, una semana más).
+      function finSemana(j) {
+        return string(j + 1) in liga().cierres
+          ? liga().cierres[string(j + 1)]
+          : liga().cierres[string(j)] + duration.value(7, 'd');
       }
 
       // Un documento por jugador y jornada de LaLiga: j{jornada}_{uid}.
@@ -50,12 +73,56 @@ service cloud.firestore {
         allow create, update: if dentro()
           && request.resource.data.uid == request.auth.uid
           && id == 'j' + string(request.resource.data.jornada) + '_' + request.auth.uid
-          && liga().estado == 'empezada'
+          && (liga().estado == 'empezada' || liga().get('publica', false) == true)
           && request.auth.uid in liga().miembros
           && request.resource.data.cierre == liga().cierres[string(request.resource.data.jornada)]
           && request.time < request.resource.data.cierre
           && request.resource.data.ids is list
           && request.resource.data.ids.size() <= 11;
+      }
+
+      // Foto de la semana: cada uno sube hasta 2 por semana (j{jornada}_{uid}_1 y _2).
+      match /fotos/{id} {
+        allow get, list: if miembro();
+        allow create: if miembro()
+          && request.resource.data.keys().hasOnly(['uid', 'jornada', 'imagen', 'fecha'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.jornada is int
+          && (id == 'j' + string(request.resource.data.jornada) + '_' + request.auth.uid + '_1'
+            || id == 'j' + string(request.resource.data.jornada) + '_' + request.auth.uid + '_2')
+          && request.resource.data.imagen is bytes
+          && request.resource.data.imagen.size() < 750 * 1024
+          && request.resource.data.fecha == request.time
+          && request.time < finSemana(request.resource.data.jornada);
+        allow delete: if dentro() && resource.data.uid == request.auth.uid;
+      }
+
+      // Un voto por persona y semana (se puede cambiar), nunca a una foto tuya.
+      match /votos/{id} {
+        allow get, list: if miembro();
+        allow create, update: if miembro()
+          && request.resource.data.keys().hasOnly(['uid', 'jornada', 'foto'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.jornada is int
+          && id == 'j' + string(request.resource.data.jornada) + '_' + request.auth.uid
+          && request.resource.data.foto is string
+          && exists(/databases/$(database)/documents/ligas/$(codigo)/fotos/$(request.resource.data.foto))
+          && get(/databases/$(database)/documents/ligas/$(codigo)/fotos/$(request.resource.data.foto)).data.jornada
+            == request.resource.data.jornada
+          && get(/databases/$(database)/documents/ligas/$(codigo)/fotos/$(request.resource.data.foto)).data.uid
+            != request.auth.uid
+          && request.time < finSemana(request.resource.data.jornada);
+      }
+
+      // Denunciar una foto que no debería estar (con varias denuncias se oculta).
+      match /denuncias/{id} {
+        allow get, list: if miembro();
+        allow create, update: if miembro()
+          && request.resource.data.keys().hasOnly(['uid', 'jornada', 'foto'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.jornada is int
+          && request.resource.data.foto is string
+          && id == request.resource.data.foto + '_' + request.auth.uid;
       }
     }
   }

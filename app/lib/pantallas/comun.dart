@@ -41,7 +41,7 @@ class Cabecera extends StatelessWidget {
           const SizedBox(width: 8),
           const Icon(Icons.person, size: 18, color: Colors.white70),
           const SizedBox(width: 4),
-          Text('vs ${p.rival}', style: titulo.copyWith(fontSize: 20, color: colorOro)),
+          Text(p.textoRival, style: titulo.copyWith(fontSize: 20, color: colorOro)),
         ]),
         if (p.directo && p.cerrada && p.hayPartidosAhora)
           const Padding(

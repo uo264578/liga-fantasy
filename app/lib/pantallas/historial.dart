@@ -87,7 +87,7 @@ class PantallaDetalleJornada extends StatelessWidget {
             final resultados = [...partida.resultadosDe(n)]
               ..sort((a, b) => (b.emparejamiento.incluye(partida.yo) ? 1 : 0)
                   .compareTo(a.emparejamiento.incluye(partida.yo) ? 1 : 0));
-            final descansa = partida.calendario.jornada(n).descansa;
+            final descansa = partida.calendario?.jornada(n).descansa;
             return ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: [
               for (final r in resultados) EnfrentamientoDesplegable(partida, n, r),
               if (descansa != null)
